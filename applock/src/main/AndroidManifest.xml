@@ -53,7 +53,7 @@
             android:name=".features.lockscreen.ui.SecureLaunchActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
             android:excludeFromRecents="true"
-            android:exported="true"
+            android:exported="false"
             android:noHistory="true"
             android:taskAffinity="${applicationId}.protectedLaunch"
             android:theme="@style/Theme.AppLock.BlendedLock"
@@ -76,13 +76,16 @@
             android:name=".services.ShizukuAppLockService"
             android:enabled="true"
             android:exported="false"
-            android:foregroundServiceType="specialUse|systemExempted" />
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-enabled app lock foreground monitoring via Shizuku" />
+        </service>
 
         <service
             android:name=".services.UsageLockService"
             android:enabled="true"
             android:exported="false"
-            android:foregroundServiceType="specialUse|systemExempted">
+            android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="app_lock" />

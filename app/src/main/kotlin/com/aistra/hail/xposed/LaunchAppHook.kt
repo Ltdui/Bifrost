@@ -48,7 +48,7 @@ class LaunchAppHook : XposedModule() {
         ).intercept { unsuspendBeforeLaunch(it) }
     }
 
-    fun unsuspendBeforeLaunch(param: XposedInterface.Chain): Any {
+    fun unsuspendBeforeLaunch(param: XposedInterface.Chain): Any? {
         if (param.args.isNotEmpty() && param.args[0] != null) {
             val intent = param.args[0] as Intent
             var packageName = intent.getPackage()
@@ -58,28 +58,17 @@ class LaunchAppHook : XposedModule() {
             }
             val context = param.thisObject as Context
             if (packageName != null && packageName != context.packageName && packageName != BuildConfig.APPLICATION_ID) {
-                unsuspendApp(context, packageName)
+                if (requestLaunch(context, packageName)) return null
             }
         }
         return param.proceed()
     }
 
-    private fun unsuspendApp(context: Context, packageName: String) {
-        val packageManager = context.packageManager
-        val method = packageManager.javaClass.getMethod("isPackageSuspended", String::class.java)
-        if (method.invoke(packageManager, packageName) as Boolean) {
-            context.startActivity(HailApi.getIntentForPackage(HailApi.ACTION_UNFREEZE, packageName))
-
-            /**
-             * It took about 500 milliseconds from [Context.startActivity]
-             * to start [com.aistra.hail.ui.api.ApiActivity] and successfully unfreeze.
-             * We lack communication between applications, we can only wait.
-             */
-            Thread.sleep(300)
-            repeat(6) {
-                if (!(method.invoke(packageManager, packageName) as Boolean)) return@repeat
-                Thread.sleep(75)
-            }
-        }
-    }
+    private fun requestLaunch(context: Context, packageName: String): Boolean = runCatching {
+        val pm = context.packageManager
+        val method = pm.javaClass.getMethod("isPackageSuspended", String::class.java)
+        if (!(method.invoke(pm, packageName) as Boolean)) return@runCatching false
+        context.startActivity(HailApi.publicLaunch(packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        true
+    }.getOrDefault(false)
 }

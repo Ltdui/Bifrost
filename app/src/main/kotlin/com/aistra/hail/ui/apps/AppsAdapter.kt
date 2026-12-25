@@ -21,7 +21,8 @@ import com.google.android.material.checkbox.MaterialCheckBox
 import kotlinx.coroutines.Job
 
 internal class AppsAdapter(
-    private val onBrowse: (ApplicationInfo) -> Unit,
+    private val feature: UnifiedFeature,
+    private val onBrowse: (FrostAppRow) -> Unit,
     private val onHomeCheck: (String, Boolean) -> Unit,
     private val onBatchCheck: (String, Boolean) -> Unit,
     private val onFreeze: (FrostAppRow) -> Unit,
@@ -101,6 +102,8 @@ internal class AppsAdapter(
         private var iconJob: Job? = null
         private var updating = false
         private var checkBox: MaterialCheckBox? = null
+        private var renderedFeature: UnifiedFeature? = null
+        private var renderedGlyph: SectionGlyph? = null
 
         init {
             binding.root.setOnClickListener {
@@ -108,23 +111,20 @@ internal class AppsAdapter(
                 val current = row ?: return@setOnClickListener
                 if (bindingAdapterPosition == RecyclerView.NO_POSITION || bindingAdapter !== adapter)
                     return@setOnClickListener
-                if (adapter.mode == FrostAppsMode.Browse) adapter.onBrowse(current.info)
+                if (adapter.mode == FrostAppsMode.Browse) adapter.onBrowse(current)
                 else { bindSelection(); checkBox?.toggle() }
             }
             binding.root.isLongClickable = true
-            binding.freezeControl.setOnClickListener { withRow { adapter, value -> adapter.onFreeze(value) } }
-            binding.lockControl.setOnClickListener { withRow { adapter, value -> adapter.onLock(value) } }
-            binding.firewallControl.setOnClickListener { withRow { adapter, value -> adapter.onNetwork(value) } }
-            binding.firewallControl.setOnLongClickListener {
-                withRow { adapter, value -> adapter.onNetworkDetails(value) }
-                true
+            binding.sectionControl.setOnClickListener {
+                withRow { adapter, value ->
+                    when (adapter.feature) {
+                        UnifiedFeature.Freeze -> adapter.onFreeze(value)
+                        UnifiedFeature.Lock -> adapter.onLock(value)
+                        UnifiedFeature.Network -> adapter.onNetwork(value)
+                    }
+                }
             }
-            androidx.core.view.ViewCompat.replaceAccessibilityAction(binding.firewallControl,
-                androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
-                binding.root.context.getString(R.string.unified_fw_options)) { _, _ ->
-                withRow { adapter, value -> adapter.onNetworkDetails(value) }
-                true
-            }
+
         }
 
         private fun withRow(action: (AppsAdapter, FrostAppRow) -> Unit) {
@@ -167,6 +167,26 @@ internal class AppsAdapter(
             binding.appIcon.setImageDrawable(null)
             owner = adapter
             row = value
+            if (renderedFeature != adapter.feature) {
+                renderedFeature = adapter.feature
+                binding.root.isLongClickable = adapter.feature == UnifiedFeature.Freeze
+                binding.sectionControl.setOnLongClickListener(if (adapter.feature == UnifiedFeature.Network)
+                    android.view.View.OnLongClickListener {
+                        withRow { bound, current -> bound.onNetworkDetails(current) }
+                        true
+                    } else null)
+                binding.sectionControl.isLongClickable = adapter.feature == UnifiedFeature.Network
+                androidx.core.view.ViewCompat.removeAccessibilityAction(binding.sectionControl,
+                    androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK.id)
+                if (adapter.feature == UnifiedFeature.Network) {
+                    androidx.core.view.ViewCompat.replaceAccessibilityAction(binding.sectionControl,
+                        androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
+                        binding.root.context.getString(R.string.unified_fw_options)) { _, _ ->
+                        withRow { bound, current -> bound.onNetworkDetails(current) }
+                        true
+                    }
+                }
+            }
             val info = value.info
             val row = value
             val ctx = binding.root.context
@@ -203,21 +223,28 @@ internal class AppsAdapter(
             val busy = pkg in adapter.busy
             fun render(view: UnifiedControlView, feature: Int, type: UnifiedFeature, state: Int, active: Boolean,
                        pending: Boolean, eligible: Boolean) {
+                val glyph = sectionGlyph(type, current.frozen, current.locked, current.networkMask,
+                    current.networkConfirmed, current.networkPending)
+                if (glyph != renderedGlyph) {
+                    renderedGlyph = glyph
+                    view.setImageResource(glyph.drawable)
+                }
                 val working = busy && adapter.busyFeature == type
                 val label = ctx.getString(if (working) R.string.unified_working else if (!eligible) R.string.unified_unavailable else state)
                 view.render(palette, active, pending, eligible && !busy,
                     ctx.getString(R.string.unified_control_desc, current.name, ctx.getString(feature), label), label,
                     working = working, animateWorking = working && adapter.busy.size == 1)
             }
-            if (changes and FREEZE != 0)
-                render(binding.freezeControl, R.string.suite_freeze, UnifiedFeature.Freeze,
+            if (adapter.feature == UnifiedFeature.Freeze && changes and FREEZE != 0)
+                render(binding.sectionControl, R.string.suite_freeze, UnifiedFeature.Freeze,
                     if (current.frozen) R.string.frost_apps_frozen else R.string.frost_apps_active,
                     current.frozen, false, current.installed && pkg != ctx.packageName)
-            if (changes and LOCK != 0)
-                render(binding.lockControl, R.string.frost_app_lock, UnifiedFeature.Lock,
-                    if (current.locked) R.string.unified_rule_on else R.string.unified_rule_off,
+            if (adapter.feature == UnifiedFeature.Lock && changes and LOCK != 0)
+                render(binding.sectionControl, R.string.frost_app_lock, UnifiedFeature.Lock,
+                    if (current.locked && !current.lockProtectionReady) R.string.unified_lock_paused
+                    else if (current.locked) R.string.unified_locked else R.string.unified_unlocked,
                     current.locked, current.locked && !current.lockProtectionReady, current.lockEligible)
-            if (changes and NETWORK != 0) {
+            if (adapter.feature == UnifiedFeature.Network && changes and NETWORK != 0) {
                 val state = when {
                     current.networkConfirmed && current.networkMask == 3 -> R.string.unified_fw_confirmed
                     current.networkConfirmed -> R.string.unified_fw_partial
@@ -225,7 +252,7 @@ internal class AppsAdapter(
                     !current.networkKnown -> R.string.unified_fw_unknown
                     else -> R.string.unified_rule_off
                 }
-                render(binding.firewallControl, R.string.hail_fw_title, UnifiedFeature.Network, state,
+                render(binding.sectionControl, R.string.hail_fw_title, UnifiedFeature.Network, state,
                     current.networkConfirmed, (current.networkMask != 0 || current.networkPending) && !current.networkConfirmed,
                     current.networkEligible)
             }
@@ -235,9 +262,7 @@ internal class AppsAdapter(
             val adapter = owner ?: return
             val current = row ?: return
             val browse = adapter.mode == FrostAppsMode.Browse
-            binding.freezeControl.isVisible = browse
-            binding.lockControl.isVisible = browse
-            binding.firewallControl.isVisible = browse
+            binding.sectionControl.isVisible = browse
             if (browse) {
                 checkBox?.isVisible = false
                 return // a normal browse row never creates a hidden checkbox

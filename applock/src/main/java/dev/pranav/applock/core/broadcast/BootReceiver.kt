@@ -10,14 +10,13 @@ import dev.pranav.applock.core.utils.appLockRepository
 class BootReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        val repository = context.appLockRepository()
+        val repository = runCatching { context.appLockRepository() }.getOrNull() ?: return
         
         when (intent.action) {
             Intent.ACTION_MY_PACKAGE_REPLACED -> {
-                Log.d(TAG, "App package replaced, clearing old logs and showing donate link")
+                Log.d(TAG, "App package replaced; restarting protection")
 //                repository.setShowDonateLink(true)
-                // Clear all old logs on app update
-                LogUtils.clearAllLogs()
+                LogUtils.purgeOldLogs()
                 try {
                     AppLockServiceStarter.startAppropriateServices(context, repository)
                 } catch (e: Exception) {

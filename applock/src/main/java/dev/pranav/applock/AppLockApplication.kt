@@ -19,6 +19,7 @@ open class AppLockApplication : Application() {
 
     lateinit var appLockRepository: AppLockRepository
         private set
+    val repositoryReady: Boolean get() = ::appLockRepository.isInitialized
 
     override fun attachBaseContext(base: Context?) {
         super.attachBaseContext(base)
@@ -35,7 +36,7 @@ open class AppLockApplication : Application() {
         }
 
         LogUtils.initialize(this)
-        LogUtils.setLoggingEnabled(appLockRepository.isLoggingEnabled())
+        LogUtils.setLoggingEnabled(::appLockRepository.isInitialized && appLockRepository.isLoggingEnabled())
         // Purge logs older than 3 days on every app start (run in background to avoid ANR)
         thread(start = true, name = "LogPurge") {
             LogUtils.purgeOldLogs()

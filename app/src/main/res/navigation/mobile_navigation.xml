@@ -13,7 +13,15 @@
     <fragment
         android:id="@+id/nav_apps"
         android:name="com.aistra.hail.ui.apps.AppsFragment"
-        android:label="@string/title_apps" />
+        android:label="@string/suite_freeze" />
+
+    <fragment android:id="@id/nav_firewall"
+        android:name="com.aistra.hail.ui.apps.FirewallSectionFragment"
+        android:label="@string/hail_fw_title" />
+
+    <fragment android:id="@id/nav_app_lock"
+        android:name="com.aistra.hail.ui.apps.LockSectionFragment"
+        android:label="@string/frost_app_lock" />
 
     <fragment
         android:id="@+id/nav_settings"

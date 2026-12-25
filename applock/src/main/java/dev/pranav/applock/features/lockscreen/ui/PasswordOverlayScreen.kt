@@ -101,6 +101,7 @@ open class PasswordOverlayActivity: FragmentActivity() {
         }
     }
     private var ownsLockScreenState = false
+    private val authCompleted = java.util.concurrent.atomic.AtomicBoolean(false)
     private var isBiometricPromptShowingLocal = false
     private var appName by mutableStateOf("")
 
@@ -123,7 +124,10 @@ open class PasswordOverlayActivity: FragmentActivity() {
         lockedPackageNameFromIntent = targetPackage
         triggeringPackageNameFromIntent = if (authenticateBeforeLaunch) null
             else intent.getStringExtra("triggering_package")
-        appLockRepository = applicationContext.appLockRepository()
+        appLockRepository = runCatching { applicationContext.appLockRepository() }.getOrElse {
+            if (authenticateBeforeLaunch) finish() else leaveLockedApp()
+            return
+        }
         if (authenticateBeforeLaunch) {
             val pkg = lockedPackageNameFromIntent
             if (pkg == null || pkg == packageName ||
@@ -135,9 +139,6 @@ open class PasswordOverlayActivity: FragmentActivity() {
                 finish()
                 return
             }
-            if (AppLockManager.enterUsingTimedUnlock(pkg, appLockRepository.getUnlockTimeDuration()) &&
-                openAuthenticatedPackage(pkg)
-            ) return
         }
         if (lockedPackageNameFromIntent == null) {
             Log.e(TAG, "No locked_package name provided in intent. Finishing.")
@@ -317,6 +318,7 @@ open class PasswordOverlayActivity: FragmentActivity() {
 
     private fun completeAuthentication(): Boolean {
         val pkg = lockedPackageNameFromIntent ?: return false
+        if (!authCompleted.compareAndSet(false, true)) return false
         pinPromptSession.clear()
         if (!authenticateBeforeLaunch) {
             AppLockManager.unlockApp(pkg)
@@ -329,7 +331,7 @@ open class PasswordOverlayActivity: FragmentActivity() {
             return false
         }
         AppLockManager.unlockApp(pkg)
-        return openAuthenticatedPackage(pkg)
+        return openAuthenticatedPackage(pkg).also { if (!it) authCompleted.set(false) }
     }
 
     private fun openAuthenticatedPackage(pkg: String): Boolean {
@@ -591,8 +593,11 @@ fun PinPasswordOverlayScreen(
                             onPasswordChange = {
                                 showError = false
 
-                                if (appLockRepository.isAutoUnlockEnabled()) {
-                                    onPinAttempt?.invoke(passwordState.value)
+                                if (appLockRepository.shouldAutoSubmitPin(passwordState.value.length)) {
+                                    if (fromMainActivity) {
+                                        if (appLockRepository.validatePassword(passwordState.value)) onAuthSuccess()
+                                        else { passwordState.value = ""; showError = true }
+                                    } else if (onPinAttempt?.invoke(passwordState.value) != true) { passwordState.value = ""; showError = true }
                                 }
                             },
                             onPinIncorrect = { showError = true }
@@ -766,7 +771,8 @@ fun PasswordIndicators(
  * The input is only an index, not the PIN digit. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalAnimationApi::class)
 @Composable
-internal fun AnimatedPinIndicator(index: Int, isNewest: Boolean, indicatorSize: Dp, color: Color) {
+internal fun AnimatedPinIndicator(index: Int, isNewest: Boolean, indicatorSize: Dp, color: Color,
+                                  onFinalFeedback: (() -> Unit)? = null) {
     var animationTarget by remember { mutableStateOf(0f) }
 
     LaunchedEffect(Unit) {
@@ -776,11 +782,22 @@ internal fun AnimatedPinIndicator(index: Int, isNewest: Boolean, indicatorSize: 
     val animationProgress by animateFloatAsState(
         targetValue = animationTarget,
         animationSpec = tween(
-            durationMillis = 600,
+            durationMillis = pinIndicatorDuration(onFinalFeedback != null),
             easing = FastOutSlowInEasing
         ),
         label = "indicatorProgress"
     )
+
+    // The last auto-submit digit gets a short real shape animation, not an
+    // arbitrary timer. Await the next display frame after it finishes, then
+    // run the original validation callback. Compose cancels this on disposal.
+    val latestFeedback by rememberUpdatedState(onFinalFeedback)
+    LaunchedEffect(onFinalFeedback != null, isNewest, animationProgress >= 1f) {
+        if (onFinalFeedback != null && isNewest && animationProgress >= 1f) {
+            withFrameNanos { }
+            latestFeedback?.invoke()
+        }
+    }
 
     val scale = if (isNewest && animationProgress < 1f) {
         when {
@@ -849,6 +866,7 @@ fun KeypadSection(
     buttonSpacingOverride: Dp? = null,
     buttonHeightOverride: Dp? = null,
     pillLayout: Boolean = false,
+    canAcceptInput: () -> Boolean = { true },
 ) {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
@@ -996,7 +1014,8 @@ fun KeypadSection(
             buttonSize = buttonSize,
             buttonSpacing = buttonSpacing,
             buttonHeight = buttonHeightOverride ?: buttonSize,
-            pillLayout = pillLayout
+            pillLayout = pillLayout,
+            canAcceptInput = canAcceptInput
         )
         KeypadRow(
             disableHaptics = disableHaptics,
@@ -1005,7 +1024,8 @@ fun KeypadSection(
             buttonSize = buttonSize,
             buttonSpacing = buttonSpacing,
             buttonHeight = buttonHeightOverride ?: buttonSize,
-            pillLayout = pillLayout
+            pillLayout = pillLayout,
+            canAcceptInput = canAcceptInput
         )
         KeypadRow(
             disableHaptics = disableHaptics,
@@ -1014,7 +1034,8 @@ fun KeypadSection(
             buttonSize = buttonSize,
             buttonSpacing = buttonSpacing,
             buttonHeight = buttonHeightOverride ?: buttonSize,
-            pillLayout = pillLayout
+            pillLayout = pillLayout,
+            canAcceptInput = canAcceptInput
         )
         KeypadRow(
             disableHaptics = disableHaptics,
@@ -1024,7 +1045,8 @@ fun KeypadSection(
             buttonSize = buttonSize,
             buttonSpacing = buttonSpacing,
             buttonHeight = buttonHeightOverride ?: buttonSize,
-            pillLayout = pillLayout
+            pillLayout = pillLayout,
+            canAcceptInput = canAcceptInput
         )
     }
 }
@@ -1089,6 +1111,7 @@ fun KeypadRow(
     buttonSpacing: Dp,
     buttonHeight: Dp = buttonSize,
     pillLayout: Boolean = false,
+    canAcceptInput: () -> Boolean = { true },
 ) {
     val context = LocalContext.current
     val palette = MaterialTheme.colorScheme
@@ -1143,8 +1166,10 @@ fun KeypadRow(
 
             SpringFilledTonalButton(
                 onClick = {
-                    if (!disableHaptics) vibrate(context, 100)
-                    onKeyClick(key)
+                    if (canAcceptInput()) {
+                        if (!disableHaptics) vibrate(context, 100)
+                        onKeyClick(key)
+                    }
                 },
                 modifier = Modifier.size(buttonSize, buttonHeight),
                 interactionSource = interactionSource,

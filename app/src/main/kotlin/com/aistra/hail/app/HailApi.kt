@@ -38,10 +38,18 @@ object HailApi {
     /** @since 0.6.0 */
     const val ACTION_LOCK_FREEZE = "${BuildConfig.APPLICATION_ID}.action.LOCK_FREEZE"
 
+    /** Explicit internal component; no caller-supplied extra confers trust. */
+    fun intent(action: String) = Intent(action).setClassName(BuildConfig.APPLICATION_ID,
+        "com.aistra.hail.ui.api.TrustedApiActivity")
+
+    fun publicLaunch(packageName: String) = Intent(ACTION_LAUNCH).setClassName(
+        BuildConfig.APPLICATION_ID, "com.aistra.hail.ui.api.ApiActivity")
+        .putExtra(HailData.KEY_PACKAGE, packageName)
+
     fun getIntentForPackage(action: String, packageName: String) =
-        Intent(action).putExtra(HailData.KEY_PACKAGE, packageName)
+        intent(action).putExtra(HailData.KEY_PACKAGE, packageName)
 
     fun Intent.addTag(tag: String) = putExtra(HailData.KEY_TAG, tag)
 
-    fun getIntentForTag(action: String, tag: String) = Intent(action).addTag(tag)
+    fun getIntentForTag(action: String, tag: String) = intent(action).addTag(tag)
 }

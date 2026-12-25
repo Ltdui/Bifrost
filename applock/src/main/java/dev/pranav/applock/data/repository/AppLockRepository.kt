@@ -50,16 +50,17 @@ class AppLockRepository(private val context: Context) {
         lockedAppsRepository.isAppAntiUninstall(packageName)
 
     fun getPassword(): String? = preferencesRepository.getPassword()
-    fun setPassword(password: String) = preferencesRepository.setPassword(password)
     fun validatePassword(inputPassword: String): Boolean =
         preferencesRepository.validatePassword(inputPassword)
 
     fun getPattern(): String? = preferencesRepository.getPattern()
-    fun setPattern(pattern: String) = preferencesRepository.setPattern(pattern)
     fun validatePattern(inputPattern: String): Boolean =
         preferencesRepository.validatePattern(inputPattern)
 
-    fun setLockType(lockType: String) = preferencesRepository.setLockType(lockType)
+    fun setCredential(lockType: String, value: String): Boolean =
+        preferencesRepository.setCredential(lockType, value).also { if (it) AppLockManager.clearAllUnlockState() }
+    fun shouldAutoSubmitPin(length: Int): Boolean = preferencesRepository.shouldAutoSubmitPin(length)
+    fun credentialCooldownMs() = preferencesRepository.credentialCooldownMs()
     fun getLockType(): String = preferencesRepository.getLockType()
 
     fun setBiometricAuthEnabled(enabled: Boolean) =

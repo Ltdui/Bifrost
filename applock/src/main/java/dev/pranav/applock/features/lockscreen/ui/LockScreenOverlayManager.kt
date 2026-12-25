@@ -58,6 +58,13 @@ class LockScreenOverlayManager(private val context: Context):
         onExit: () -> Unit
     ): Boolean {
         if (composeView != null) return true
+        val completed = java.util.concurrent.atomic.AtomicBoolean(false)
+        fun completeOnce() {
+            if (completed.compareAndSet(false, true)) {
+                onUnlock()
+                removeOverlay()
+            }
+        }
 
         if (!isStateRestored) {
             savedStateRegistryController.performRestore(null)
@@ -89,8 +96,7 @@ class LockScreenOverlayManager(private val context: Context):
                             val onPinAttemptCallback = { pin: String ->
                                 val isValid = appLockRepository.validatePassword(pin)
                                 if (isValid) {
-                                    onUnlock()
-                                    removeOverlay()
+                                    completeOnce()
                                 }
                                 isValid
                             }
@@ -98,8 +104,7 @@ class LockScreenOverlayManager(private val context: Context):
                             val onPatternAttemptCallback = { pattern: String ->
                                 val isValid = appLockRepository.validatePattern(pattern)
                                 if (isValid) {
-                                    onUnlock()
-                                    removeOverlay()
+                                    completeOnce()
                                 }
                                 isValid
                             }
@@ -151,8 +156,7 @@ class LockScreenOverlayManager(private val context: Context):
                                         lockedAppName = appName,
                                         triggeringPackageName = triggeringPackageName,
                                         onAuthSuccess = {
-                                            onUnlock()
-                                            removeOverlay()
+                                            completeOnce()
                                         },
                                         onBiometricAuth = {
                                             val intent = Intent(
@@ -184,8 +188,7 @@ class LockScreenOverlayManager(private val context: Context):
                                         lockedAppPackageName = lockedPackageName,
                                         triggeringPackageName = triggeringPackageName,
                                         onAuthSuccess = {
-                                            onUnlock()
-                                            removeOverlay()
+                                            completeOnce()
                                         },
                                         onBiometricAuth = {
                                             val intent = Intent(

@@ -2,6 +2,7 @@ package com.aistra.hail.ui.apps
 
 import dev.pranav.appintro.motion.SpringIconButton
 import dev.pranav.appintro.motion.SpringTextButton
+import dev.pranav.appintro.motion.SpringSwitch
 
 import com.aistra.hail.ui.theme.frostPageColor
 
@@ -29,6 +30,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -41,6 +43,7 @@ import com.aistra.hail.firewall.firewallHeadFont
 internal enum class FreezeKind { All, User, System }
 
 internal data class FrostFreezeHeaderState(
+    val feature: UnifiedFeature = UnifiedFeature.Freeze,
     val query: String = "",
     val searchOpen: Boolean = false,
     val mode: FrostAppsMode = FrostAppsMode.Browse,
@@ -50,9 +53,9 @@ internal data class FrostFreezeHeaderState(
     val selectionEnabled: Boolean = false,
     val hasShown: Boolean = false,
     val shownSelected: Boolean = false,
-    val firewallLabel: Int = R.string.hail_fw_off,
-    val lockConfigured: Boolean = false,
-    val lockReady: Boolean = false,
+    val warningLabel: Int? = null,
+    val firewallEnabled: Boolean = false,
+    val firewallPowerReady: Boolean = false,
     val internetOnly: Boolean = false,
 
 )
@@ -70,7 +73,7 @@ internal fun FrostFreezeHeader(
     onSelectShown: () -> Unit,
     onBatch: (UnifiedFeature) -> Unit,
     onInternetOnly: () -> Unit,
-    onSettings: () -> Unit,
+    onFirewallPower: (Boolean) -> Unit,
 
 ) {
     val c = MaterialTheme.colorScheme
@@ -102,7 +105,7 @@ internal fun FrostFreezeHeader(
                 .padding(horizontal = if (compactBatch) 4.dp else 16.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 if (!compactBatch) {
-                    Icon(painterResource(R.drawable.ic_board_grid), null, tint = c.primary, modifier = Modifier.size(24.dp))
+                    Icon(painterResource(state.feature.icon), null, tint = c.primary, modifier = Modifier.size(24.dp))
                     Spacer(Modifier.width(8.dp))
                 }
                 Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge.copy(
@@ -131,15 +134,22 @@ internal fun FrostFreezeHeader(
             if (!state.searchOpen || selecting) {
                 Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 24.dp, top = 5.dp, bottom = 7.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.title_apps),
+                    Text(stringResource(state.feature.title),
                         Modifier.weight(1f).semantics { heading() }, maxLines = 2,
                         overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.headlineLarge.copy(
                             fontFamily = firewallHeadFont, fontWeight = FontWeight.ExtraBold))
-                    if (state.mode == FrostAppsMode.Browse) {
-                        // Align the three legend icons with the fixed 48dp row controls.
-                        UnifiedColumnIcons()
-                    } else if (selecting) {
-                        BatchFeatureIcons(enabled = state.selected > 0, onAction = { feature ->
+                    if (state.feature == UnifiedFeature.Network && state.mode == FrostAppsMode.Browse) {
+                        val label = stringResource(R.string.suite_power_firewall)
+                        SpringSwitch(checked = state.firewallEnabled, onCheckedChange = onFirewallPower,
+                            enabled = state.firewallPowerReady,
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).semantics {
+                                contentDescription = label
+                            })
+                    }
+                    // These are batch actions, never a duplicate browse legend.
+                    // No selected packages means no header actions (including empty Batch mode).
+                    if (showBatchHeaderActions(selecting, state.selected)) {
+                        BatchFeatureIcons(feature = state.feature, enabled = state.selected > 0, onAction = { feature ->
                             hideKeyboard()
                             onBatch(feature)
                         })
@@ -154,17 +164,11 @@ internal fun FrostFreezeHeader(
                 keyboardOptions = KeyboardOptions(keyboardType = if (HailData.nineKeySearch) KeyboardType.Phone else KeyboardType.Text),
             )
             AppsFilterRail(state, onKind, onState, onInternetOnly)
-            if (state.mode == FrostAppsMode.Browse) {
-                if (!state.searchOpen) Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.unified_fw_status, stringResource(state.firewallLabel)),
-                            style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant,
-                            maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        if (!state.lockReady) Text(stringResource(if (state.lockConfigured) R.string.unified_lock_paused else R.string.unified_lock_setup),
-                            style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
-                    }
-                    SpringTextButton(onSettings) { Text(stringResource(R.string.title_settings)) }
+            if (state.mode == FrostAppsMode.Browse && !state.searchOpen) {
+                // Healthy protection adds no extra row. Keep actual not-ready/error states visible.
+                state.warningLabel?.let { warning ->
+                    Text(stringResource(warning), Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                        style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
                 }
             }
             if (selecting) {
@@ -181,38 +185,15 @@ internal fun FrostFreezeHeader(
 }
 
 
-// Legend, not duplicate actions. The actual controls remain in each app row.
+/** Batch-only action controls; individual app rows remain independent. */
 @Composable
-private fun UnifiedColumnIcons() {
-    val color = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(48.dp).height(34.dp), contentAlignment = Alignment.Center) {
-            Icon(painterResource(R.drawable.ic_round_frozen), stringResource(R.string.suite_freeze),
-                Modifier.size(22.dp), tint = color)
-        }
-        Box(Modifier.width(48.dp).height(34.dp), contentAlignment = Alignment.Center) {
-            Icon(painterResource(R.drawable.ic_frost_app_lock), stringResource(R.string.frost_app_lock),
-                Modifier.size(22.dp), tint = color)
-        }
-        Box(Modifier.width(48.dp).height(34.dp), contentAlignment = Alignment.Center) {
-            Icon(painterResource(R.drawable.ic_frost_firewall), stringResource(R.string.hail_fw_title),
-                Modifier.size(22.dp), tint = color)
-        }
+private fun BatchFeatureIcons(feature: UnifiedFeature, enabled: Boolean, onAction: (UnifiedFeature) -> Unit) {
+    val label = when (feature) {
+        UnifiedFeature.Freeze -> R.string.unified_batch_freeze
+        UnifiedFeature.Lock -> R.string.unified_batch_lock
+        UnifiedFeature.Network -> R.string.unified_batch_network
     }
-}
-
-/** The same three 48dp slots as the browse legend, now real batch actions. */
-@Composable
-private fun BatchFeatureIcons(enabled: Boolean, onAction: (UnifiedFeature) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        SpringIconButton(onClick = { onAction(UnifiedFeature.Freeze) }, enabled = enabled, modifier = Modifier.size(48.dp)) {
-            Icon(painterResource(R.drawable.ic_round_frozen), stringResource(R.string.unified_batch_freeze), Modifier.size(24.dp))
-        }
-        SpringIconButton(onClick = { onAction(UnifiedFeature.Lock) }, enabled = enabled, modifier = Modifier.size(48.dp)) {
-            Icon(painterResource(R.drawable.ic_frost_app_lock), stringResource(R.string.unified_batch_lock), Modifier.size(24.dp))
-        }
-        SpringIconButton(onClick = { onAction(UnifiedFeature.Network) }, enabled = enabled, modifier = Modifier.size(48.dp)) {
-            Icon(painterResource(R.drawable.ic_frost_firewall), stringResource(R.string.unified_batch_network), Modifier.size(24.dp))
-        }
+    SpringIconButton(onClick = { onAction(feature) }, enabled = enabled, modifier = Modifier.size(48.dp)) {
+        Icon(painterResource(feature.icon), stringResource(label), Modifier.size(24.dp))
     }
 }

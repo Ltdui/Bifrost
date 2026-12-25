@@ -44,6 +44,10 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if ((application as? AppLockApplication)?.repositoryReady != true) {
+            android.widget.Toast.makeText(this, "App Lock could not initialize", android.widget.Toast.LENGTH_LONG).show()
+            finish(); return
+        }
         enableEdgeToEdge()
 
         navigationManager = NavigationManager(this)

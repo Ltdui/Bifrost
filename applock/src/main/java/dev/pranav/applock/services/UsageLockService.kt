@@ -12,6 +12,9 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.inputmethod.InputMethodManager
 import androidx.annotation.RequiresApi
@@ -45,27 +48,32 @@ class UsageLockService: Service() {
     private val notificationManager: NotificationManager by lazy { getSystemService()!! }
     private val biometricAuthStarted by lazy { AppLockAccessibilityService.BiometricState.AUTH_STARTED.toString() }
 
+    private val powerManager by lazy { getSystemService<PowerManager>()!! }
+    private val monitorMain = Handler(Looper.getMainLooper())
     private var timer: Timer? = null
-    private var previousForegroundPackage = ""
-    private var pauseMonitoring = false
+    @Volatile private var monitorGeneration = 0L
+    @Volatile private var previousForegroundPackage = ""
+    private var receiverRegistered = false
 
     private val screenStateReceiver = object: android.content.BroadcastReceiver() {
         override fun onReceive(context: android.content.Context?, intent: Intent?) {
             if (intent?.action == Intent.ACTION_SCREEN_OFF) {
-                LogUtils.d(
-                    TAG,
-                    "Screen off detected in Usage Stats fallback. Resetting AppLock state."
-                )
-                AppLockManager.isLockScreenShown.set(false)
-                previousForegroundPackage = ""
-                pauseMonitoring = true
-            } else if (intent?.action == Intent.ACTION_USER_PRESENT) {
-                pauseMonitoring = false
+                if (!powerManager.isInteractive) {
+                    stopMonitoringTimer()
+                    AppLockManager.isLockScreenShown.set(false)
+                    previousForegroundPackage = ""
+                }
+            } else if (intent?.action == Intent.ACTION_SCREEN_ON || intent?.action == Intent.ACTION_USER_PRESENT) {
+                if (isServiceRunning && powerManager.isInteractive) startMonitoringTimer()
             }
         }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if ((application as? dev.pranav.applock.AppLockApplication)?.repositoryReady != true) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (!shouldStartService(appLockRepository, this::class.java) || !hasUsagePermission()) {
             Log.e(TAG, "Permissions missing or service not needed. Stopping service.")
             stopSelf()
@@ -77,11 +85,15 @@ class UsageLockService: Service() {
         AppLockManager.stopAllOtherServices(this, this::class.java)
         AppLockManager.isLockScreenShown.set(false)
 
-        val filter = android.content.IntentFilter().apply {
-            addAction(Intent.ACTION_SCREEN_OFF)
-            addAction(Intent.ACTION_USER_PRESENT)
+        if (!receiverRegistered) {
+            val filter = android.content.IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_USER_PRESENT)
+            }
+            registerReceiver(screenStateReceiver, filter)
+            receiverRegistered = true
         }
-        registerReceiver(screenStateReceiver, filter)
 
         startMonitoringTimer()
         startForegroundService()
@@ -91,13 +103,16 @@ class UsageLockService: Service() {
 
     override fun onDestroy() {
         isServiceRunning = false
-        timer?.cancel()
+        stopMonitoringTimer()
         LogUtils.d(TAG, "Service destroyed")
 
-        try {
-            unregisterReceiver(screenStateReceiver)
-        } catch (_: IllegalArgumentException) {
-            Log.w(TAG, "Receiver not registered or already unregistered")
+        if (receiverRegistered) {
+            try {
+                unregisterReceiver(screenStateReceiver)
+            } catch (_: IllegalArgumentException) {
+                Log.w(TAG, "Receiver not registered or already unregistered")
+            }
+            receiverRegistered = false
         }
 
         AppLockManager.isLockScreenShown.set(false)
@@ -107,6 +122,7 @@ class UsageLockService: Service() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
+        if ((application as? dev.pranav.applock.AppLockApplication)?.repositoryReady != true) return
         if (shouldStartService(appLockRepository, this::class.java)) {
             try {
                 val startIntent = Intent(this, UsageLockService::class.java)
@@ -120,30 +136,43 @@ class UsageLockService: Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    private fun startMonitoringTimer() {
+    private fun stopMonitoringTimer() {
+        monitorGeneration++
+        monitorMain.removeCallbacksAndMessages(null)
         timer?.cancel()
+        timer = null
+    }
+
+    private fun startMonitoringTimer() {
+        stopMonitoringTimer()
+        if (foregroundPollDelay(isServiceRunning, powerManager.isInteractive, 250L) == null) return
+        val generation = monitorGeneration
         timer = Timer("AppLockUsageStatsMonitor", true)
         timer?.schedule(timerTask {
-            safeMonitorForegroundApp()
+            safeMonitorForegroundApp(generation)
         }, 0, 250)
     }
 
-    private fun safeMonitorForegroundApp() {
+    private fun monitorCurrent(generation: Long): Boolean {
+        if (!isServiceRunning || !powerManager.isInteractive || generation != monitorGeneration) return false
+        return usageMonitorCurrent(isServiceRunning, powerManager.isInteractive, applicationContext.isDeviceLocked(),
+            generation, monitorGeneration) &&
+            appLockRepository.autoBackend.isSelected(BackendImplementation.USAGE_STATS) &&
+            appLockRepository.isProtectEnabled()
+    }
+
+    private fun safeMonitorForegroundApp(generation: Long) {
         try {
-            if (!appLockRepository.autoBackend.isSelected(BackendImplementation.USAGE_STATS)) return
-            if (!appLockRepository.isProtectEnabled() || applicationContext.isDeviceLocked()) return
+            if (!monitorCurrent(generation)) return
 
             val foregroundApp = getCurrentForegroundAppPackage() ?: return
+            if (!monitorCurrent(generation)) return
             val currentPackage = foregroundApp.first
             val triggeringPackage = previousForegroundPackage
             previousForegroundPackage = currentPackage
 
-            Log.d(
-                "Usage",
-                "cur: $currentPackage, prev: $triggeringPackage, unlocked ${
-                    AppLockManager.isAppTemporarilyUnlocked(currentPackage)
-                }"
-            )
+            if (currentPackage != triggeringPackage)
+                LogUtils.d(TAG, "Foreground changed: $currentPackage")
 
             if (isExclusionApp(currentPackage)) return
 
@@ -160,7 +189,14 @@ class UsageLockService: Service() {
 
             if (AppLockManager.isAppTemporarilyUnlocked(currentPackage)) return
 
-            checkAndLockApp(currentPackage, triggeringPackage)
+            if (!monitorCurrent(generation) || !appLockRepository.isAppLocked(currentPackage) ||
+                AppLockManager.isLockScreenShown.get()) return
+            // Launch decision shares the main thread used for screen events. A
+            // canceled timer cannot consume a new session or launch a stale overlay.
+            monitorMain.post {
+                if (monitorCurrent(generation) && previousForegroundPackage == currentPackage)
+                    checkAndLockApp(currentPackage, triggeringPackage, generation)
+            }
         } catch (e: Exception) {
             Log.e(TAG, "Unexpected error in Usage Stats monitoring task", e)
         }
@@ -190,11 +226,6 @@ class UsageLockService: Service() {
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
 
-            Log.d(
-                TAG,
-                "${event.eventType} ${event.className} ${event.packageName} ${event.timeStamp} ${event.configuration} ${event.appStandbyBucket}"
-            )
-
             if (event.eventType != UsageEvents.Event.ACTIVITY_RESUMED && event.eventType != UsageEvents.Event.USER_INTERACTION) continue
 
             if (event.packageName == baseContext.packageName || event.className in AppLockConstants.KNOWN_RECENTS_CLASSES) {
@@ -207,8 +238,6 @@ class UsageLockService: Service() {
                 AppLockManager.clearTemporarilyUnlockedApp()
                 continue
             }
-
-            Log.d(TAG, "recent event ${event.eventType} ${event.className} ${event.packageName}")
 
             if (recentAppTime == event.timeStamp && recentApp?.first != null && appLockRepository.isAppLocked(
                     recentApp!!.first
@@ -223,19 +252,18 @@ class UsageLockService: Service() {
         return recentApp
     }
 
-    private fun checkAndLockApp(packageName: String, triggeringPackage: String) {
+    private fun checkAndLockApp(packageName: String, triggeringPackage: String, generation: Long) {
+        if (!monitorCurrent(generation)) return
         val lockedApps = appLockRepository.getLockedApps()
         if (packageName !in lockedApps) return
 
         if (AppLockManager.enterUsingTimedUnlock(packageName, appLockRepository.getUnlockTimeDuration())) return
 
-        if (AppLockManager.isLockScreenShown.get() || AppLockManager.currentBiometricState.toString() == biometricAuthStarted) {
-            LogUtils.d(TAG, "Lock screen already shown or biometric auth in progress, skipping")
-            return
-        }
+        if (!monitorCurrent(generation) ||
+            AppLockManager.currentBiometricState.toString() == biometricAuthStarted ||
+            !AppLockManager.isLockScreenShown.compareAndSet(false, true)) return
 
         LogUtils.d(TAG, "Locked app: $packageName. Showing overlay.")
-        AppLockManager.isLockScreenShown.set(true)
 
         val intent = Intent(this, PasswordOverlayActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or
@@ -248,6 +276,10 @@ class UsageLockService: Service() {
         }
 
         try {
+            if (!monitorCurrent(generation)) {
+                AppLockManager.isLockScreenShown.set(false)
+                return
+            }
             startActivity(intent)
         } catch (e: Exception) {
             Log.e(TAG, "Error starting overlay for: $packageName", e)
@@ -267,19 +299,9 @@ class UsageLockService: Service() {
     }
 
     @RequiresApi(Build.VERSION_CODES.P)
-    private fun determineForegroundServiceType(): Int {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            val dpm: DevicePolicyManager? = getSystemService()
-            val component = ComponentName(this, DeviceAdmin::class.java)
-
-            return if (dpm?.isAdminActive(component) == true) {
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED
-            } else {
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-            }
-        }
-        return 0
-    }
+    private fun determineForegroundServiceType(): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
 
     private fun createNotificationChannel() {
         val serviceChannel = NotificationChannel(

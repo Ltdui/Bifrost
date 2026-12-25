@@ -6,8 +6,14 @@
         android:title="@string/title_home" />
     <item
         android:id="@+id/nav_apps"
-        android:icon="@drawable/ic_board_grid"
-        android:title="@string/title_apps" />
+        android:icon="@drawable/ic_round_frozen"
+        android:title="@string/suite_freeze" />
+    <item android:id="@id/nav_firewall"
+        android:icon="@drawable/ic_frost_firewall"
+        android:title="@string/hail_fw_title" />
+    <item android:id="@id/nav_app_lock"
+        android:icon="@drawable/ic_frost_app_lock"
+        android:title="@string/frost_app_lock" />
     <item
         android:id="@+id/nav_settings"
         android:icon="@drawable/ic_settings_selector"

@@ -29,18 +29,10 @@ object HPolicy {
             admin, arrayOf(packageName), suspended
         ).isEmpty()
 
-    fun uninstallApp(packageName: String): Boolean = when {
-        isDeviceOwnerActive -> {
-            app.packageManager.packageInstaller.uninstall(
-                packageName, PendingIntent.getActivity(
-                    app, 0, Intent(), PendingIntent.FLAG_IMMUTABLE
-                ).intentSender
-            )
-            true
+    fun uninstallApp(packageName: String): Boolean =
+        isDeviceOwnerActive && UninstallRequests.submit(packageName) { sender ->
+            app.packageManager.packageInstaller.uninstall(packageName, sender)
         }
-
-        else -> false
-    }
 
     fun enableBackupService() {
         if (isDeviceOwnerActive && HTarget.O && !dpm.isBackupServiceEnabled(admin)) dpm.setBackupServiceEnabled(

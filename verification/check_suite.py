@@ -6,7 +6,7 @@ app=Path("app/src/main")
 lock=Path("applock/src/main")
 menu=E.parse(app/"res/menu/nav_main.xml")
 ids={it.get(A+"id").split("/")[-1] for it in menu.getroot()}
-assert ids=={"nav_home","nav_apps","nav_settings"}
+assert ids=={"nav_home","nav_apps","nav_firewall","nav_app_lock","nav_settings"}
 routes=E.parse(app/"res/navigation/mobile_navigation.xml")
 assert ids <= {it.get(A+"id").split("/")[-1] for it in routes.getroot()}
 manifest=E.parse(lock/"AndroidManifest.xml").getroot().find("application")
@@ -22,7 +22,7 @@ for f in ("hail_suite_backup.xml","hail_suite_transfer.xml"):
     for n in ("app_lock_prefs.xml","app_lock_settings.xml","audit_log.txt"):
         assert n in {e.get("path") for e in exclude.iter("exclude")}
 assert "enabled_accessibility_services" not in (lock/"java/dev/pranav/applock/core/utils/AccessibilitySettingsHelper.kt").read_text()
-print("Suite integration checks passed: three destinations, private entry and PIN prompt, singleton Shizuku provider, and backup exclusions.")
+print("Suite integration checks passed: five destinations, private entry and PIN prompt, singleton Shizuku provider, and backup exclusions.")
 
 # The About page remains in the route graph, reachable under Settings.
 assert "nav_about" in {it.get(A+"id").split("/")[-1] for it in routes.getroot()}
@@ -33,7 +33,8 @@ assert "pendingRule == requested" in editor and "if (apply && isEligible(this, t
 assert "AppLockCredentialDialog(" in editor and "override fun onPause()" in editor
 p=app/"kotlin/com/aistra/hail"
 detail=(p/"ui/frost/FrostActionsFragment.kt").read_text()
-assert "SuiteAppControls(pkg, revision" in detail and "SecureLaunchActivity.intent" in detail
+assert "SuiteAppControls(pkg, revision" in detail and "HailApi.getIntentForPackage(HailApi.ACTION_LAUNCH" in detail
+assert "SecureLaunchActivity.intent" in (p/"ui/api/ApiActivity.kt").read_text()
 controls=(p/"ui/frost/SuiteAppControls.kt").read_text()
 assert "FirewallPrefs.toggleRule" in controls and "repo.addLockedApp" not in controls and "repo.removeLockedApp" not in controls
 assert "activity.openSuiteAbout" in (p/"ui/settings/SettingsFragment.kt").read_text().replace("activity::","activity.")
@@ -42,7 +43,8 @@ settings=(p/"ui/settings/SettingsFragment.kt").read_text()
 firewall=(p/"firewall/FirewallFragment.kt").read_text()
 locktab=(p/"ui/lock/AppLockFragment.kt").read_text()
 entry=(lock/"java/dev/pranav/applock/MainActivity.kt").read_text()
-assert "SettingsGroup(R.string.hail_fw_title" in settings and "settingsIntent(context)" in settings
+assert "SettingsGroup(R.string.hail_fw_title" not in settings and "settingsIntent(context)" in settings
+assert "onFirewallPower" in (p/"ui/apps/FrostFreezeHeader.kt").read_text()
 assert "FirewallBatchDialog" in firewall and "R.string.suite_select_visible" in firewall
 assert "FirewallPrefs.setRules(context, activeSelection" in firewall
 assert "showSettings" not in firewall and "SuiteLockTools.removeRules" in locktab

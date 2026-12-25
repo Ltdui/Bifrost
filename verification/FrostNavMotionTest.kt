@@ -2,7 +2,7 @@ package com.aistra.hail.ui.main
 
 fun main() {
     check(FrostNavMotion.ENTER_MS == 180L)
-    check(FrostNavMotion.EXIT_MS == 0L)
+    check(FrostNavMotion.EXIT_MS == 2L && FrostNavMotion.SAFE_SEEK_DURATION_MS == 2L)
     check(FrostNavMotion.ENTRY_OPACITY == 1f)
     check(FrostNavMotion.DISTANCE_DP in 0f..8f)
     check(FrostNavMotion.DAMPING == .9f && FrostNavMotion.STIFFNESS == 400f)

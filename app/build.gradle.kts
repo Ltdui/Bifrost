@@ -33,8 +33,8 @@ android {
         manifestPlaceholders["frostProfileable"] = (diagnostics || providers.gradleProperty("frostProfileable").orNull == "true").toString()
         minSdk = 26
         targetSdk = 36
-        versionCode = 80
-        versionName = "1.11.0-frost.28-hold.2-touch.1-backup.1-perf.1-motion.1-cache.1-ready.1-render.1-trace.1-unified.1-locklayout.1-pinmotion.1-press.1-batchheader.1-filterrail.1-scroll.1"
+        versionCode = 86
+        versionName = "1.11.0-frost.28-hold.2-touch.1-backup.1-perf.1-motion.1-cache.1-ready.1-render.1-trace.1-unified.1-locklayout.1-pinmotion.1-press.1-batchheader.1-filterrail.1-scroll.1-security.1-batchvisibility.1-separated.1-cleanui.1-stateicons.1-power.1"
     }
 
     buildTypes {
@@ -54,12 +54,18 @@ android {
                     keyAlias = props.getProperty("keyAlias")
                     keyPassword = props.getProperty("keyPassword")
                 }
-            } else signingConfigs.getByName("debug")
+            } else if (providers.gradleProperty("allowUnsignedRelease").orNull == "true") {
+                // Explicit opt-in for CI lint/compile-only checks; NEVER debug-sign a release.
+                null
+            } else null
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
             )
         }
     }
+    // Exact pre-existing release lint findings in v80-unchanged files.
+    // New findings still fail lint; warnings are not suppressed.
+    lint { baseline = file("lint-baseline.xml") }
     // Conservative manually authored profiles, not claimed device-generated traces.
     sourceSets.getByName("main").baselineProfiles.srcDir("src/main/profiles")
 
@@ -131,4 +137,13 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.hiddenapibypass)
     compileOnly(libs.libxposed.api)
+}
+
+// Fail during release packaging, not IDE sync or debug-only work.
+tasks.matching { it.name == "packageRelease" || it.name == "bundleRelease" || it.name == "signReleaseBundle" }.configureEach {
+    doFirst {
+        check(file("../signing.properties").isFile || providers.gradleProperty("allowUnsignedRelease").orNull == "true") {
+            "Release signing.properties is required. For an explicitly unsigned CI-only build use -PallowUnsignedRelease=true."
+        }
+    }
 }

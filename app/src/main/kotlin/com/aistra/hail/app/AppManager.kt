@@ -41,27 +41,25 @@ object AppManager {
     }
 
     fun setListFrozen(frozen: Boolean, vararg appInfo: AppInfo): String? {
-        val excludeMe = appInfo.filter { it.packageName != BuildConfig.APPLICATION_ID }
-        var i = 0
-        var denied = false
-        var name = String()
-        when (HailData.workingMode) {
-            // call setListFrozen for some batch-style working mode here
-            // fallback to setAppFrozen otherwise
-            else -> {
-                excludeMe.forEach {
-                    when {
-                        setAppFrozen(it.packageName, frozen) -> {
-                            i++
-                            name = it.name.toString()
-                        }
-
-                        it.applicationInfo != null -> denied = true
-                    }
-                }
-            }
+        val mode = HailData.workingMode
+        val excludeMe = appInfo.distinctBy { it.packageName }.filter { it.packageName != BuildConfig.APPLICATION_ID }
+        var succeeded = 0
+        var failed = 0
+        var name = ""
+        excludeMe.forEach {
+            val done = runCatching {
+                mode == HailData.workingMode && (isAppFrozen(it.packageName) == frozen ||
+                    (setAppFrozen(it.packageName, frozen) && isAppFrozen(it.packageName) == frozen))
+            }.getOrDefault(false)
+            if (done) { succeeded++; name = it.name.toString() }
+            else failed++
         }
-        return if (denied && i == 0) null else if (i == 1) name else i.toString()
+        return when {
+            failed > 0 && succeeded == 0 -> null
+            failed > 0 -> "$succeeded ($failed failed)"
+            succeeded == 1 -> name
+            else -> succeeded.toString()
+        }
     }
 
     fun setAppFrozen(packageName: String, frozen: Boolean): Boolean =
@@ -85,19 +83,29 @@ object AppManager {
             else -> false
         }).also { if (it) InstalledAppsRepository.markDirty() }
 
-    fun uninstallApp(packageName: String): Boolean {
-        when {
-            HailData.workingMode.startsWith(HailData.OWNER) ->
-                if (HPolicy.uninstallApp(packageName)) return true
-
-            HailData.workingMode.startsWith(HailData.DHIZUKU) ->
-                if (HDhizuku.uninstallApp(packageName)) return true
-
-            HailData.workingMode.startsWith(HailData.SU) ->
-                if (HShell.uninstallApp(packageName)) return true
-
-            HailData.workingMode.startsWith(HailData.SHIZUKU) ->
-                if (HShizuku.uninstallApp(packageName)) return true
+    /** Owner/Dhizuku submissions are pending, not success. Only a confirmed
+     * synchronous result returns true; the private receiver handles async status. */
+    suspend fun uninstallApp(packageName: String): Boolean {
+        val mode = HailData.workingMode
+        val result = withContext(Dispatchers.IO) {
+            when {
+                mode.startsWith(HailData.OWNER) -> if (HPolicy.uninstallApp(packageName)) 1 else 0
+                mode.startsWith(HailData.DHIZUKU) -> if (HDhizuku.uninstallApp(packageName)) 1 else 0
+                mode.startsWith(HailData.SU) -> if (HShell.uninstallApp(packageName))
+                    if (HPackages.isAppUninstalled(packageName)) 2 else 1 else 0
+                mode.startsWith(HailData.SHIZUKU) -> if (HShizuku.uninstallApp(packageName))
+                    if (HPackages.isAppUninstalled(packageName)) 2 else 1 else 0
+                else -> 0
+            }
+        }
+        if (result == 1) {
+            HUI.showToast("Uninstall requested; waiting for confirmation")
+            return false
+        }
+        if (result == 2) {
+            InstalledAppsRepository.markDirty()
+            InstalledAppsRepository.requestRefresh()
+            return true
         }
         HUI.startActivity(Intent.ACTION_DELETE, HPackages.packageUri(packageName))
         return false

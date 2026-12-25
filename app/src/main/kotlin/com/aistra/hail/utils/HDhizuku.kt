@@ -72,15 +72,8 @@ object HDhizuku {
                 )
             mInstaller.set(installer, proxy)
         }
-        installer.uninstall(
-            packageName,
-            PendingIntent.getActivity(
-                app,
-                0,
-                Intent(),
-                PendingIntent.FLAG_IMMUTABLE
-            ).intentSender
-        )
-        true
+        UninstallRequests.submit(packageName) { sender ->
+            installer.uninstall(packageName, sender)
+        }
     }.getOrDefault(false)
 }

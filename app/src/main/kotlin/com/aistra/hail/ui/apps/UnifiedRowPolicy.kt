@@ -41,3 +41,36 @@ internal fun toggleShownBatchSelection(selected: Set<String>, shown: Set<String>
 
 internal fun batchMenuCurrent(batchMode: Boolean, current: Set<String>, snapshot: Set<String>): Boolean =
     batchMode && snapshot.isNotEmpty() && current == snapshot
+
+/** Hide the entire header action strip outside a nonempty batch selection. */
+internal fun showBatchHeaderActions(batch: Boolean, selectedCount: Int): Boolean =
+    batch && selectedCount > 0
+
+/** Each destination has one action surface and independent status filters. */
+internal fun sectionFilters(feature: UnifiedFeature): List<FreezeState> = when (feature) {
+    UnifiedFeature.Freeze -> listOf(FreezeState.Frozen, FreezeState.Active)
+    UnifiedFeature.Lock -> listOf(FreezeState.Locked, FreezeState.Unlocked)
+    UnifiedFeature.Network -> listOf(FreezeState.NetworkBlocked, FreezeState.NetworkAllowed)
+}
+internal fun sectionFilter(feature: UnifiedFeature, filter: FreezeState): FreezeState =
+    if (filter == FreezeState.All || filter in sectionFilters(feature) ||
+        (feature == UnifiedFeature.Freeze && filter == FreezeState.None)) filter else FreezeState.All
+
+internal fun sectionIncludes(feature: UnifiedFeature, lockEligible: Boolean,
+                             networkEligible: Boolean, mask: Int): Boolean = when (feature) {
+    UnifiedFeature.Freeze -> true
+    UnifiedFeature.Lock -> lockEligible
+    UnifiedFeature.Network -> networkEligible || mask != 0
+}
+
+/** A row's glyph tracks its confirmed or saved state, never an optimistic tap. */
+internal enum class SectionGlyph { Frozen, Active, Locked, Unlocked, Blocked, Allowed }
+
+internal fun sectionGlyph(feature: UnifiedFeature, frozen: Boolean, locked: Boolean,
+                          networkMask: Int, networkConfirmed: Boolean, networkPending: Boolean): SectionGlyph =
+    when (feature) {
+        UnifiedFeature.Freeze -> if (frozen) SectionGlyph.Frozen else SectionGlyph.Active
+        UnifiedFeature.Lock -> if (locked) SectionGlyph.Locked else SectionGlyph.Unlocked
+        UnifiedFeature.Network -> if (networkMask != 0 || networkConfirmed || networkPending)
+            SectionGlyph.Blocked else SectionGlyph.Allowed
+    }

@@ -81,7 +81,7 @@
                 android:name=".ui.api.ApiActivity"
                 android:excludeFromRecents="true"
                 android:exported="true"
-                android:launchMode="singleInstance"
+                android:launchMode="standard"
                 android:theme="@style/Theme.Hail.Translucent">
             <intent-filter>
                 <action android:name="android.intent.action.SHOW_APP_INFO"/>
@@ -106,6 +106,12 @@
                 <data android:scheme="hail"/>
             </intent-filter>
         </activity>
+
+        <receiver android:name=".utils.UninstallResultReceiver" android:exported="false" />
+
+        <activity android:name=".ui.api.TrustedApiActivity"
+                android:exported="false" android:excludeFromRecents="true"
+                android:theme="@style/Theme.Hail.Translucent" />
 
         <provider
                 android:name="rikka.shizuku.ShizukuProvider"

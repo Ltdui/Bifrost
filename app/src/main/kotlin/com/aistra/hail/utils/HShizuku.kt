@@ -214,15 +214,11 @@ object HShizuku {
         execute("pm install-existing --user current $packageName").first == 0
 
     fun execute(command: String, root: Boolean = isRoot): Pair<Int, String?> = runCatching {
-        IShizukuService.Stub.asInterface(Shizuku.getBinder()).newProcess(arrayOf(if (root) "su" else "sh"), null, null)
-            .run {
-                ParcelFileDescriptor.AutoCloseOutputStream(outputStream).use {
-                    it.write(command.toByteArray())
-                }
-                waitFor() to inputStream.text.ifBlank { errorStream.text }.also { destroy() }
-            }
-    }.getOrElse { 1 to it.stackTraceToString() }
-
-    private val ParcelFileDescriptor.text
-        get() = ParcelFileDescriptor.AutoCloseInputStream(this).bufferedReader().use { it.readText() }
+        val process = IShizukuService.Stub.asInterface(Shizuku.getBinder())
+            .newProcess(arrayOf(if (root) "su" else "sh"), null, null)
+        BoundedProcess.run(command, { ParcelFileDescriptor.AutoCloseInputStream(process.inputStream) },
+            { ParcelFileDescriptor.AutoCloseInputStream(process.errorStream) },
+            { ParcelFileDescriptor.AutoCloseOutputStream(process.outputStream) },
+            process::waitFor, process::destroy)
+    }.getOrElse { 1 to it.message }
 }

@@ -8,3 +8,8 @@
 *.keystore
 # Kotlin compiler session state
 .kotlin/
+
+# Private signing keys / local secrets
+*.p12
+*.pfx
+.env

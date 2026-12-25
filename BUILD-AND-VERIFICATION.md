@@ -1,9 +1,19 @@
-# Bifrost v24 verification
+# Byfrost Android build and verification (current)
+Current source: versionCode 86 (battery monitoring, Back crash and Quick Settings fixes). Older v24 record is retained in BUILD-AND-VERIFICATION-v24-ARCHIVE.md.
 
-- Bifrost-v24.apk: 7084192 bytes; SHA-256: c93644ac5289b2a92ed27cd3a0fbb70aa507497ee5828b5578791430581d9e71.
-- Package com.aistra.hail.suitepreview; version 1.11.0-frost.24 / 59; minimum Android API 26 and target 36. Verified archive integrity, signature continuity, and compiled Home title and Firewall resources.
-- Offline Gradle release build, release-vital lint, R8, and resource shrinking passed.
-- Source wiring checked all five primary pages and the fixed status strip, including pinning when search or selection is active. 25 scroll-policy checks tested upward/downward motion, partial deltas and clamps. 34 backdrop/fade samples and 33 swipe-policy cases passed. The 14 UI structure checks, App Lock, Firewall and suite checks also passed.
-- The Android 11 emulator did not finish booting in time. Header motion on a device was not verified.
+Use JDK 21, Android SDK 37.2, Gradle wrapper 9.5.1. The old performance reports describe their respective historical builds, not new benchmarks. See [v86 report](BYFROST-86-POWER-CRASH.md) for current build and host checks, and [v81 security report](BYFROST-81-SECURITY-REPORT.md) for the earlier security review. Physical-device validation is still outstanding.
 
-Device check: starting near the top of each main section, scroll up slowly. The header should travel with the scroll toward the status bar and disappear, revealing more list content. Scroll down to bring the header back. Repeat with Search and Select open, and with both Glass and Material appearances.
+## Signed release
+Configure your own private signing.properties based on the sample. Never commit it or a private key.
+```sh
+./gradlew verifyPolicy :lockintro:testDebugUnitTest :app:assembleRelease -PfrostHoldPreview=true
+```
+The preview flag selects the established com.aistra.hail.freezehold.stable72 package ID. A certificate mismatch prevents in-place updates; do not uninstall a user's existing app to bypass this.
+
+Release packaging refuses absent signing properties unless explicitly opted into unsigned CI output. CI does not publish signed APKs and never uses debug signing as a release fallback.
+
+## CI / device checks
+```sh
+./gradlew verifyPolicy :lockintro:testDebugUnitTest :applock:assembleDebugAndroidTest :app:lintRelease :app:assembleRelease -PfrostHoldPreview=true -PallowUnsignedRelease=true
+```
+GitHub Actions checks main and pull requests. The Android instrumentation suite is compiled in CI; on an authorized Android device run `./gradlew :applock:connectedDebugAndroidTest`. Do not interpret host-side checks as actual Android/Keystore/hardware tests.

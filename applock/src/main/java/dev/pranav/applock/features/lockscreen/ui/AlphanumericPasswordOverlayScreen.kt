@@ -248,11 +248,7 @@ private fun performVerification(
         }
     } else {
         onPasswordAttempt?.let { attempt ->
-            if (attempt(passwordState)) {
-                onAuthSuccess()
-            } else {
-                onIncorrect()
-            }
+            if (!attempt(passwordState)) onIncorrect()
         }
     }
 }

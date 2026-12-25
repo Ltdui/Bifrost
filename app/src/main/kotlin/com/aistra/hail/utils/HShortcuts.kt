@@ -52,7 +52,7 @@ object HShortcuts {
         if (HailData.biometricLogin) return
         val applicationInfo = HPackages.getApplicationInfoOrNull(packageName)
         val shortcut =
-            ShortcutInfoCompat.Builder(app, packageName.hashCode().toString()) // Make id different from pin
+            ShortcutInfoCompat.Builder(app, "dynamic-launch:$packageName")
                 .setIcon(IconCompat.createWithBitmap(applicationInfo?.let {
                     IconPack.loadIcon(it.packageName) ?: iconLoader.loadIcon(it)
                 } ?: getBitmapFromDrawable(
@@ -91,7 +91,7 @@ object HShortcuts {
                     app, icon
                 )!!
             )
-        ).setShortLabel(app.getString(label)).setIntent(Intent(id)).build()
+        ).setShortLabel(app.getString(label)).setIntent(HailApi.intent(id)).build()
         ShortcutManagerCompat.pushDynamicShortcut(app, shortcut)
     }
 

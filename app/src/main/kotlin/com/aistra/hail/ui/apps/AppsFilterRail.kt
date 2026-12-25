@@ -65,13 +65,13 @@ internal fun AppsFilterRail(
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                item(key = FreezeState.Frozen) { SpringFilterChip(state.state == FreezeState.Frozen, { onState(FreezeState.Frozen) }, { Text(stringResource(R.string.frost_apps_frozen)) }) }
-                item(key = FreezeState.Active) { SpringFilterChip(state.state == FreezeState.Active, { onState(FreezeState.Active) }, { Text(stringResource(R.string.frost_apps_active)) }) }
-                item(key = FreezeState.Locked) { SpringFilterChip(state.state == FreezeState.Locked, { onState(FreezeState.Locked) }, { Text(stringResource(R.string.unified_locked)) }) }
-                item(key = FreezeState.NetworkBlocked) { SpringFilterChip(state.state == FreezeState.NetworkBlocked, { onState(FreezeState.NetworkBlocked) }, { Text(stringResource(R.string.unified_blocked)) }) }
-                item(key = FreezeState.Unlocked) { SpringFilterChip(state.state == FreezeState.Unlocked, { onState(FreezeState.Unlocked) }, { Text(stringResource(R.string.unified_unlocked)) }) }
-                item(key = FreezeState.NetworkAllowed) { SpringFilterChip(state.state == FreezeState.NetworkAllowed, { onState(FreezeState.NetworkAllowed) }, { Text(stringResource(R.string.unified_allowed)) }) }
-                item(key = "internet_permission") { SpringFilterChip(state.internetOnly, onInternetOnly, { Text(stringResource(R.string.unified_internet)) }) }
+                sectionFilters(state.feature).forEach { filter ->
+                    item(key = filter) {
+                        SpringFilterChip(state.state == filter, { onState(filter) }, { Text(stringResource(filter.label)) })
+                    }
+                }
+                if (state.feature == UnifiedFeature.Network)
+                    item(key = "internet_permission") { SpringFilterChip(state.internetOnly, onInternetOnly, { Text(stringResource(R.string.unified_internet)) }) }
             }
         },
     ) { measurables, constraints ->

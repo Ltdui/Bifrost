@@ -18,6 +18,7 @@ import dev.pranav.applock.data.repository.AppLockRepository
 import dev.pranav.applock.data.repository.BackendImplementation
 import dev.pranav.applock.services.AppLockManager
 import dev.pranav.applock.services.isDeviceLocked
+import dev.pranav.applock.services.foregroundPollDelay
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 import rikka.shizuku.Shizuku
 import rikka.shizuku.ShizukuBinderWrapper
@@ -47,23 +48,28 @@ class ShizukuActivityManager(
     private val handler = Handler(Looper.getMainLooper())
     private val checkForegroundRunnable = object : Runnable {
         override fun run() {
+            if (!running || !powerManager.isInteractive) return
             try {
                 checkForegroundApp()
             } catch (e: Exception) {
                 reportReady(false)
                 LogUtils.e(TAG, "Unhandled exception in foreground monitor", e)
             } finally {
-                // Keep screen-off checks inexpensive; interactive polling still reacts after launch.
-                if (running) handler.postDelayed(this, if (powerManager.isInteractive) 175L else 1_000L)
+                // No periodic callback while asleep. Screen-on and user-present
+                // broadcasts restart immediately; binder changes are still observed by AutoBackend.
+                foregroundPollDelay(running, powerManager.isInteractive, 175L)?.let {
+                    handler.postDelayed(this, it)
+                }
             }
         }
     }
 
     private val homeButtonReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (!appLockRepository.autoBackend.isSelected(BackendImplementation.SHIZUKU)) return
             when (intent?.action) {
                 Intent.ACTION_CLOSE_SYSTEM_DIALOGS -> {
+                    if (!running || !powerManager.isInteractive ||
+                        !appLockRepository.autoBackend.isSelected(BackendImplementation.SHIZUKU)) return
                     val currentTop = topActivity
                     if (currentTop != null && lastForegroundApp == currentTop.packageName && currentTop.className == "com.android.launcher3.uioverrides.QuickstepLauncher") {
                         AppLockManager.clearTemporarilyUnlockedApp()
@@ -71,13 +77,16 @@ class ShizukuActivityManager(
                 }
 
                 Intent.ACTION_SCREEN_OFF -> {
-                    shouldLockAppsOnReturn = true
-                    lastForegroundApp = ""
+                    if (!powerManager.isInteractive) {
+                        shouldLockAppsOnReturn = true
+                        lastForegroundApp = ""
+                        handler.removeCallbacks(checkForegroundRunnable)
+                    }
                 }
 
-                Intent.ACTION_USER_PRESENT -> {
+                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
                     shouldLockAppsOnReturn = true
-                    if (running) startForegroundAppMonitoring()
+                    if (running && powerManager.isInteractive) startForegroundAppMonitoring()
                 }
             }
         }
@@ -97,9 +106,11 @@ class ShizukuActivityManager(
     }
 
     private fun registerEventReceivers() {
+        if (homeReceiverRegistered) return
         val homeFilter = IntentFilter().apply {
             addAction(Intent.ACTION_CLOSE_SYSTEM_DIALOGS)
             addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
         }
 
@@ -115,11 +126,12 @@ class ShizukuActivityManager(
 
     private fun startForegroundAppMonitoring() {
         handler.removeCallbacks(checkForegroundRunnable)
-        handler.post(checkForegroundRunnable)
-        Log.d(TAG, "Foreground app monitoring started")
+        if (running && powerManager.isInteractive) handler.post(checkForegroundRunnable)
     }
 
     private fun checkForegroundApp() {
+        if (!powerManager.isInteractive || context.isDeviceLocked()) return
+
         val mode = appLockRepository.getBackendImplementation()
         if (!appLockRepository.isProtectEnabled() ||
             (mode != BackendImplementation.SHIZUKU && mode != BackendImplementation.AUTO)
@@ -133,14 +145,14 @@ class ShizukuActivityManager(
             return
         }
 
-        if (!powerManager.isInteractive || context.isDeviceLocked()) return
-
         val tasks = queryTasks()
         if (tasks == null) {
             reportReady(false)
             return
         }
 
+        // A screen may have turned off while the Binder call was in progress.
+        if (!running || !powerManager.isInteractive || context.isDeviceLocked()) return
         // A live binder is not sufficient: take over only after the detector can read tasks.
         reportReady(true)
         if (!appLockRepository.autoBackend.isSelected(BackendImplementation.SHIZUKU)) return
@@ -186,7 +198,8 @@ class ShizukuActivityManager(
             }
 
             val timeMillis = System.currentTimeMillis()
-            LogUtils.d(TAG, "Foreground app changed to: $packageName, class: $className")
+            if (packageName != lastForegroundApp)
+                LogUtils.d(TAG, "Foreground app changed to: $packageName, class: $className")
 
             lastForegroundApp = packageName
             onForegroundAppChanged(packageName, className, timeMillis)

@@ -61,11 +61,7 @@ object HFiles {
     }
 
     private suspend fun copy(source: FileChannel, out: FileChannel) = withContext(Dispatchers.IO) {
-        val size = source.size()
-        var left = size
-        while (left > 0) {
-            left -= source.transferTo(size - left, left, out)
-        }
+        copyChannelExactly(source, out)
     }
 
     /**

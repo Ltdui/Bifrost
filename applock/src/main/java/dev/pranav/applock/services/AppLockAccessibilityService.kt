@@ -71,6 +71,9 @@ class AppLockAccessibilityService : AccessibilityService() {
 
     override fun onCreate() {
         super.onCreate()
+        if ((application as? dev.pranav.applock.AppLockApplication)?.repositoryReady != true) {
+            disableSelf(); return
+        }
         try {
             isServiceRunning = true
             if (appLockRepository.getBackendImplementation() != BackendImplementation.AUTO) {
@@ -97,6 +100,9 @@ class AppLockAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        if ((application as? dev.pranav.applock.AppLockApplication)?.repositoryReady != true) {
+            disableSelf(); return
+        }
         try {
             serviceInfo = serviceInfo.apply {
                 eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
@@ -376,7 +382,7 @@ class AppLockAccessibilityService : AccessibilityService() {
         //val isOurAppVisible = findNodeWithTextContaining(rootNode, "App Lock") != null ||
         //        findNodeWithTextContaining(rootNode, "AppLock") != null
 
-        LogUtils.d(TAG, "User is on device admin page: $isDeviceAdminPage, $event")
+        LogUtils.d(TAG, "User is on device admin page: $isDeviceAdminPage")
 
         if (!isDeviceAdminPage) {
             return

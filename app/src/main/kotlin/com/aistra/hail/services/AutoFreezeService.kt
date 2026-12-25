@@ -20,7 +20,7 @@ class AutoFreezeService : NotificationListenerService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         createNotificationChannel()
         val freezeAuto = PendingIntent.getActivity(
-            applicationContext, 0, Intent(HailApi.ACTION_FREEZE_AUTO), PendingIntent.FLAG_IMMUTABLE
+            applicationContext, 0, HailApi.intent(HailApi.ACTION_FREEZE_AUTO), PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(this, channelID)
             .setContentTitle(getString(R.string.auto_freeze_notification_title))
@@ -30,7 +30,7 @@ class AutoFreezeService : NotificationListenerService() {
             val freezeNonWhitelisted = PendingIntent.getActivity(
                 applicationContext,
                 0,
-                Intent(HailApi.ACTION_FREEZE_NON_WHITELISTED),
+                HailApi.intent(HailApi.ACTION_FREEZE_NON_WHITELISTED),
                 PendingIntent.FLAG_IMMUTABLE
             )
             notification.addAction(
@@ -53,7 +53,6 @@ class AutoFreezeService : NotificationListenerService() {
 
     override fun onCreate() {
         super.onCreate()
-        instance = this
         registerScreenReceiver()
     }
 
@@ -61,13 +60,27 @@ class AutoFreezeService : NotificationListenerService() {
         registerReceiver(lockReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
     }
 
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        connected = this
+    }
+
+    override fun onListenerDisconnected() {
+        if (connected === this) connected = null
+        super.onListenerDisconnected()
+    }
+
     override fun onDestroy() {
+        if (connected === this) connected = null
         super.onDestroy()
         unregisterReceiver(lockReceiver)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
     }
 
     companion object {
-        lateinit var instance: AutoFreezeService private set
+        @Volatile private var connected: AutoFreezeService? = null
+        fun notifyingPackages(): Set<String>? = connected?.let { service ->
+            runCatching { service.activeNotifications?.mapTo(hashSetOf()) { it.packageName } }.getOrNull()
+        }
     }
 }

@@ -29,7 +29,9 @@ class QSTileService : TileService() {
             updateTile()
             return
         }
-        val intent = Intent(
+        // System invokes this permission-protected, own-app tile. Route to
+        // the non-exported internal API, not the public caller/PIN gate.
+        val intent = HailApi.intent(
             when (HailData.tileAction) {
                 HailData.ACTION_FREEZE_ALL -> HailApi.ACTION_FREEZE_ALL
                 HailData.ACTION_FREEZE_NON_WHITELISTED -> HailApi.ACTION_FREEZE_NON_WHITELISTED

@@ -63,30 +63,11 @@
                 tools:text="org.telegram.messenger" />
         </LinearLayout>
         <com.aistra.hail.ui.apps.UnifiedControlView
-            android:id="@+id/freeze_control"
+            android:id="@+id/section_control"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:padding="12dp"
             android:scaleType="fitCenter"
-            android:src="@drawable/ic_round_frozen"
-            android:focusable="true"
-            android:clickable="true" />
-        <com.aistra.hail.ui.apps.UnifiedControlView
-            android:id="@+id/lock_control"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:padding="12dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_frost_app_lock"
-            android:focusable="true"
-            android:clickable="true" />
-        <com.aistra.hail.ui.apps.UnifiedControlView
-            android:id="@+id/firewall_control"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:padding="12dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_frost_firewall"
             android:focusable="true"
             android:clickable="true" />
     </LinearLayout>

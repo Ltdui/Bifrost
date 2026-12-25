@@ -55,12 +55,13 @@ import dev.pranav.applock.data.repository.PreferencesRepository
 @Composable
 fun PatternSetPasswordScreen(
     navController: NavController,
-    isFirstTimeSetup: Boolean
+    isFirstTimeSetup: Boolean,
+    alreadyVerified: Boolean = false
 ) {
     var patternState by remember { mutableStateOf("") }
     var confirmPatternState by remember { mutableStateOf("") }
     var isConfirmationMode by remember { mutableStateOf(false) }
-    var isVerifyOldPasswordMode by remember { mutableStateOf(!isFirstTimeSetup) }
+    var isVerifyOldPasswordMode by remember { mutableStateOf(!isFirstTimeSetup && !alreadyVerified) }
 
     var showMismatchError by remember { mutableStateOf(false) }
     var showMinLengthError by remember { mutableStateOf(false) }
@@ -159,15 +160,17 @@ fun PatternSetPasswordScreen(
 
             else -> {
                 if (patternState == confirmPatternState) {
-                    appLockRepository?.setLockType(PreferencesRepository.LOCK_TYPE_PATTERN)
-                    appLockRepository?.setPattern(patternState)
-                    Toast.makeText(
-                        context,
-                        resources.getString(R.string.password_set_successfully_toast),
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    if (appLockRepository?.setCredential(PreferencesRepository.LOCK_TYPE_PATTERN, patternState) == true) {
+                        Toast.makeText(
+                            context,
+                            resources.getString(R.string.password_set_successfully_toast),
+                            Toast.LENGTH_SHORT
+                        ).show()
 
-                    navController.finishPasswordSetup(isFirstTimeSetup)
+                        navController.finishPasswordSetup(isFirstTimeSetup)
+                    } else {
+                        Toast.makeText(context, "Unable to save credential", Toast.LENGTH_SHORT).show()
+                    }
                 } else {
                     showMismatchError = true
                     confirmPatternState = ""

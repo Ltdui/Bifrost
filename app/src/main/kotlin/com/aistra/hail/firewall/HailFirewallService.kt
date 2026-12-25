@@ -25,6 +25,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import rikka.shizuku.Shizuku
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 
 class HailFirewallService : VpnService() {
     companion object {
@@ -37,6 +38,9 @@ class HailFirewallService : VpnService() {
     private val binderReceived = Shizuku.OnBinderReceivedListener { reconcile.trySend(Unit) }
     private val binderDead = Shizuku.OnBinderDeadListener { reconcile.trySend(Unit) }
     private val manager by lazy { getSystemService(NotificationManager::class.java) }
+    private val publicationLock = Any()
+    private var lastNotificationMode: FirewallMode? = null
+    private val capabilitySnapshots = ConcurrentHashMap<Network, NetworkRuleFingerprint>()
     @Volatile private var vpnRevoked = false
     private val vpnLock = Any()
     @Volatile private var tunnel: ParcelFileDescriptor? = null
@@ -47,9 +51,38 @@ class HailFirewallService : VpnService() {
     private val connection by lazy { getSystemService(ConnectivityManager::class.java) }
     private var watching = false
     private val networks = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) { reconcile.trySend(Unit) }
-        override fun onLost(network: Network) { reconcile.trySend(Unit) }
-        override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) { reconcile.trySend(Unit) }
+        override fun onAvailable(network: Network) {
+            capabilitySnapshots.remove(network)
+            reconcile.trySend(Unit)
+        }
+        override fun onLost(network: Network) {
+            capabilitySnapshots.remove(network)
+            reconcile.trySend(Unit)
+        }
+        override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+            val current = NetworkRuleFingerprint(
+                internet = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+                wifi = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI),
+                cellular = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR),
+                vpn = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN),
+                validated = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+                captivePortal = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL),
+                unmetered = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED),
+                notSuspended = Build.VERSION.SDK_INT < 28 ||
+                    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_SUSPENDED),
+            )
+            val previous = capabilitySnapshots.put(network, current)
+            val mode = FirewallPrefs.mode.value
+            // A duplicate event is dispensable only if the backend is still live.
+            val confirmed = FirewallPrefs.confirmedTargets.value != null &&
+                (previous != current || when (mode) {
+                    FirewallMode.SHIZUKU -> hasShizuku()
+                    FirewallMode.VPN -> tunnel != null && !vpnRevoked
+                    FirewallMode.NO_RULES -> true
+                    else -> false
+                })
+            if (reconcileCapabilityEvent(previous, current, mode, confirmed)) reconcile.trySend(Unit)
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -86,10 +119,16 @@ class HailFirewallService : VpnService() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == APPLY && VpnService.prepare(this) == null) vpnRevoked = false
+        // Only a revoked tunnel needs this additional consent read. A normal
+        // Shizuku reapply must not prepare or displace another app's VPN.
+        if (intent?.action == APPLY && vpnRevoked && !otherVpn() &&
+            VpnService.prepare(this) == null) vpnRevoked = false
         try {
-            ServiceCompat.startForeground(this, ID, notification(FirewallMode.STARTING),
-                if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
+            synchronized(publicationLock) {
+                ServiceCompat.startForeground(this, ID, notification(FirewallMode.STARTING),
+                    if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
+                lastNotificationMode = FirewallMode.STARTING
+            }
         } catch (_: RuntimeException) {
             FirewallPrefs.updateMode(FirewallMode.ERROR)
             stopSelf(startId)
@@ -113,9 +152,15 @@ class HailFirewallService : VpnService() {
     }
 
     private fun publish(mode: FirewallMode, confirmed: Set<String>? = null, policy: FirewallPolicy? = null) {
-        FirewallPrefs.confirmTargets(confirmed, policy)
-        FirewallPrefs.updateMode(mode)
-        runCatching { manager.notify(ID, notification(mode)) }
+        synchronized(publicationLock) {
+            // Confirmation publication is never deduplicated or skipped.
+            FirewallPrefs.confirmTargets(confirmed, policy)
+            FirewallPrefs.updateMode(mode)
+            if (refreshFirewallNotification(lastNotificationMode, mode)) {
+                runCatching { manager.notify(ID, notification(mode)) }
+                    .onSuccess { lastNotificationMode = mode }
+            }
+        }
     }
 
     private fun hasShizuku(): Boolean = Build.VERSION.SDK_INT >= 33 && HPackages.myUserId == 0 &&
@@ -272,6 +317,7 @@ class HailFirewallService : VpnService() {
         Shizuku.removeBinderReceivedListener(binderReceived)
         Shizuku.removeBinderDeadListener(binderDead)
         if (watching) runCatching { connection.unregisterNetworkCallback(networks) }
+        capabilitySnapshots.clear()
         scope.cancel()
         closeVpn()
         if (!stopped && FirewallPrefs.policy(this).enabled) FirewallPrefs.updateMode(FirewallMode.ERROR)

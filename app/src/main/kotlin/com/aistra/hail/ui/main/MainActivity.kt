@@ -185,9 +185,9 @@ class MainActivity : AppCompatActivity(), NavController.OnDestinationChangedList
 
     fun openHomeTab() = navigateTab(R.id.nav_home)
 
-    fun openFirewallTab() = openFilteredApps(com.aistra.hail.ui.apps.FreezeState.NetworkBlocked)
+    fun openFirewallTab() = openFilteredApps(R.id.nav_firewall, com.aistra.hail.ui.apps.FreezeState.NetworkBlocked)
 
-    fun openAppLockTab() = openFilteredApps(com.aistra.hail.ui.apps.FreezeState.Locked)
+    fun openAppLockTab() = openFilteredApps(R.id.nav_app_lock, com.aistra.hail.ui.apps.FreezeState.Locked)
 
     fun openSuiteApp(packageName: String) =
         openFrostPanel(R.id.nav_app_details, androidx.core.os.bundleOf("packageName" to packageName, "suiteOrigin" to (hostNavController.currentDestination?.id ?: R.id.nav_apps)))
@@ -201,14 +201,19 @@ class MainActivity : AppCompatActivity(), NavController.OnDestinationChangedList
     }
 
     private var requestedAppsFilter: com.aistra.hail.ui.apps.FreezeState? = null
-    internal fun consumeAppsFilter(): com.aistra.hail.ui.apps.FreezeState? =
-        requestedAppsFilter.also { requestedAppsFilter = null }
-    fun openAppsTab() = openFilteredApps(com.aistra.hail.ui.apps.FreezeState.Frozen)
-    private fun openFilteredApps(filter: com.aistra.hail.ui.apps.FreezeState) {
+    private var requestedAppsDestination: Int? = null
+    internal fun consumeAppsFilter(destination: Int): com.aistra.hail.ui.apps.FreezeState? {
+        if (requestedAppsDestination != destination) return null
+        requestedAppsDestination = null
+        return requestedAppsFilter.also { requestedAppsFilter = null }
+    }
+    fun openAppsTab() = openFilteredApps(R.id.nav_apps, com.aistra.hail.ui.apps.FreezeState.Frozen)
+    private fun openFilteredApps(destination: Int, filter: com.aistra.hail.ui.apps.FreezeState) {
+        requestedAppsDestination = destination
         requestedAppsFilter = filter
-        if (hostNavController.currentDestination?.id == R.id.nav_apps) {
+        if (hostNavController.currentDestination?.id == destination) {
             (pageFragments.primaryNavigationFragment as? com.aistra.hail.ui.apps.AppsFragment)?.consumeDashboardFilter()
-        } else navigateTab(R.id.nav_apps)
+        } else navigateTab(destination)
     }
 
     private data class FrostTab(
@@ -247,6 +252,7 @@ class MainActivity : AppCompatActivity(), NavController.OnDestinationChangedList
                     (fragment as? FrostMotionFragment)?.releasePendingEnter()
                 }
                 moveCapsule(false)
+                navTabs.values.forEach { alignTabIcon(it, animate = false) }
             }
         }
     }
@@ -254,11 +260,17 @@ class MainActivity : AppCompatActivity(), NavController.OnDestinationChangedList
     // its observer rather than issuing Settings reads on every gesture and tab selection.
     internal fun motionEnabled() = ValueAnimator.areAnimatorsEnabled() && transitionMotionEnabled
     private fun touchExploration() = getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
-    private val tabIds = intArrayOf(R.id.nav_home, R.id.nav_apps, R.id.nav_settings)
-    private val tabNames = intArrayOf(R.string.title_home, R.string.title_apps, R.string.title_settings)
-    private val tabIcons = intArrayOf(R.drawable.ic_suite_home, R.drawable.ic_board_grid, R.drawable.ic_outline_settings)
+    private val tabIds = intArrayOf(R.id.nav_home, R.id.nav_apps, R.id.nav_firewall, R.id.nav_app_lock, R.id.nav_settings)
+    private val tabNames = intArrayOf(R.string.title_home, R.string.suite_freeze, R.string.hail_fw_title, R.string.frost_app_lock, R.string.title_settings)
+    private val tabIcons = intArrayOf(R.drawable.ic_suite_home, R.drawable.ic_round_frozen, R.drawable.ic_frost_firewall, R.drawable.ic_frost_app_lock, R.drawable.ic_outline_settings)
+
+    private fun isAppsSection(id: Int?) = id == R.id.nav_apps || id == R.id.nav_firewall || id == R.id.nav_app_lock
 
     private fun navigateTab(id: Int) {
+        if (requestedAppsDestination != id) {
+            requestedAppsDestination = null
+            requestedAppsFilter = null
+        }
         val current = hostNavController.currentDestination?.id
         if (current == id) {
             clearTabRequests()
@@ -272,6 +284,10 @@ class MainActivity : AppCompatActivity(), NavController.OnDestinationChangedList
     }
 
     private fun navigatePrimary(id: Int, movingLeft: Boolean, swipe: Boolean = false) {
+        if (requestedAppsDestination != id) {
+            requestedAppsDestination = null
+            requestedAppsFilter = null
+        }
         // One dispatch at the next natural frame boundary, not a timed debounce.
         if (tabRequests.offer(TabRequest(id, movingLeft, swipe))) {
             Choreographer.getInstance().postFrameCallback(tabFrame)
@@ -335,7 +351,7 @@ class MainActivity : AppCompatActivity(), NavController.OnDestinationChangedList
                 typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
                 includeFontPadding = false
                 gravity = Gravity.CENTER
-                isGone = !showLabels
+                visibility = if (showLabels) View.INVISIBLE else View.GONE
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
             val tab = com.aistra.hail.ui.motion.FrostNavPressView(this).apply {
@@ -343,7 +359,7 @@ class MainActivity : AppCompatActivity(), NavController.OnDestinationChangedList
                 gravity = Gravity.CENTER
                 minimumWidth = dp(48)
                 minimumHeight = dp(48)
-                setPadding(dp(2), dp(3), dp(2), 0)
+                setPadding(dp(2), 0, dp(2), 0)
                 contentDescription = name
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
                 isFocusable = true
@@ -358,10 +374,28 @@ class MainActivity : AppCompatActivity(), NavController.OnDestinationChangedList
             fun ripple(color: Int) = RippleDrawable(
                 ColorStateList.valueOf((color and 0x00ffffff) or 0x22000000), null,
                 GradientDrawable().apply { cornerRadius = dp(33).toFloat(); setColor(Color.WHITE) })
-            navTabs[tabIds[i]] = FrostTab(tab, iconView, labelView, selectedColor, normalColor,
+            val item = FrostTab(tab, iconView, labelView, selectedColor, normalColor,
                 ripple(selectedColor.defaultColor), ripple(normalColor.defaultColor))
+            navTabs[tabIds[i]] = item
+            tab.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                alignTabIcon(item, animate = false)
+            }
         }
         updateSelectedTab(selectedPrimaryId ?: hostNavController.currentDestination?.id)
+    }
+
+    private fun alignTabIcon(tab: FrostTab, animate: Boolean) {
+        val icon = tab.icon
+        if (tab.root.height <= 0 || icon.height <= 0) return
+        val target = navIconOffset(tab.root.height, icon.top, icon.height,
+            tab.renderedSelection == true, tab.label.visibility != View.GONE)
+        icon.animate().cancel()
+        if (animate && motionEnabled() && icon.translationY != target) {
+            icon.animate().translationY(target)
+                .setDuration(FrostNavMotion.ENTER_MS)
+                .setInterpolator(android.animation.TimeInterpolator { FrostNavMotion.springStep(it) })
+                .start()
+        } else icon.translationY = target
     }
 
     private fun moveCapsule(animate: Boolean) {
@@ -380,7 +414,9 @@ class MainActivity : AppCompatActivity(), NavController.OnDestinationChangedList
             view.isSelected = selected
             val foreground = if (selected) tab.selectedColor else tab.normalColor
             tab.label.setTextColor(foreground)
+            if (tab.label.visibility != View.GONE) tab.label.visibility = if (selected) View.VISIBLE else View.INVISIBLE
             tab.icon.imageTintList = foreground
+            alignTabIcon(tab, animate = true)
             view.background = if (selected) tab.selectedRipple else tab.normalRipple
         }
         moveCapsule(true)
@@ -442,7 +478,7 @@ class MainActivity : AppCompatActivity(), NavController.OnDestinationChangedList
                 val x = event.rawX
                 val y = event.rawY
                 val nav = capsuleView?.containsPoint(x, y) == true
-                val viewTab = tab == R.id.nav_home || tab == R.id.nav_apps
+                val viewTab = tab == R.id.nav_home || isAppsSection(tab)
                 // Full Compose pages arbitrate their own gestures after their child controls.
                 if (tab != null && (nav || (viewTab && mainContent.containsPoint(x, y))) && canStartFrostSwipe(tab)) {
                     val edges = ViewCompat.getRootWindowInsets(mainContent)
@@ -540,7 +576,7 @@ class MainActivity : AppCompatActivity(), NavController.OnDestinationChangedList
     private fun placeStatusInset() {
         if (!::masthead.isInitialized) return
         val insetInToolbar = statusDestination == R.id.nav_home
-        val insetInPage = statusDestination == R.id.nav_apps || statusDestination == R.id.nav_settings
+        val insetInPage = isAppsSection(statusDestination) || statusDestination == R.id.nav_settings
         val toolbarInset = if (insetInToolbar) statusInset else 0
         val fixedInset = if (insetInToolbar || insetInPage) 0 else statusInset
         if (appbar.paddingTop != fixedInset)
@@ -570,9 +606,7 @@ class MainActivity : AppCompatActivity(), NavController.OnDestinationChangedList
         val destination = pendingEntry ?: return
         pendingEntry = null
         when (destination) {
-            R.id.nav_firewall -> openFirewallTab()
-            R.id.nav_app_lock -> openAppLockTab()
-            R.id.nav_apps -> openAppsTab()
+            R.id.nav_firewall, R.id.nav_app_lock, R.id.nav_apps -> navigateTab(destination)
             else -> navigateTab(destination)
         }
     }
@@ -601,7 +635,8 @@ class MainActivity : AppCompatActivity(), NavController.OnDestinationChangedList
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        outState.putInt("unifiedRouteSchema", 1)
+        outState.putInt("unifiedRouteSchema", 2)
+        requestedAppsDestination?.let { outState.putInt("sectionPendingDestination", it) }
         requestedAppsFilter?.let { outState.putString("unifiedPendingFilter", it.name) }
         pendingEntry?.let { outState.putInt("bifrost_entry", it) }
         super.onSaveInstanceState(outState)
@@ -616,10 +651,16 @@ class MainActivity : AppCompatActivity(), NavController.OnDestinationChangedList
             setTheme(R.style.Theme_Hail_Glass)
         }
         if (glass) theme.applyStyle(R.style.ThemeOverlay_Hail_GlassSurfaces, true)
-        // v73 saved NavController states may contain removed destinations. Do not restore
+        // Previous unified graph may contain incompatible selection/filter state. Do not restore
         // the obsolete transient graph after an update; all persisted app data stays intact.
-        val restored = savedInstanceState?.takeIf { it.getInt("unifiedRouteSchema") == 1 }
+        val restored = savedInstanceState?.takeIf { it.getInt("unifiedRouteSchema") == 2 }
         super.onCreate(restored)
+        if ((application as? dev.pranav.applock.AppLockApplication)?.repositoryReady != true) {
+            android.widget.Toast.makeText(this, "App Lock could not initialize; Byfrost cannot safely continue", android.widget.Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
+        requestedAppsDestination = restored?.getInt("sectionPendingDestination")?.takeIf(::isAppsSection)
         requestedAppsFilter = restored?.getString("unifiedPendingFilter")?.let {
             runCatching { com.aistra.hail.ui.apps.FreezeState.valueOf(it) }.getOrNull()
         }
@@ -746,7 +787,7 @@ class MainActivity : AppCompatActivity(), NavController.OnDestinationChangedList
         hostNavController = navController
         navController.addOnDestinationChangedListener(this@MainActivity)
         val appBarConfiguration = AppBarConfiguration.Builder(
-            R.id.nav_home, R.id.nav_apps, R.id.nav_settings
+            R.id.nav_home, R.id.nav_apps, R.id.nav_firewall, R.id.nav_app_lock, R.id.nav_settings
         ).build()
         setupActionBarWithNavController(navController, appBarConfiguration)
         bottomNav?.let(::configureCapsule)
@@ -786,6 +827,7 @@ class MainActivity : AppCompatActivity(), NavController.OnDestinationChangedList
         pageSlide?.clear()
         if (::pageFragments.isInitialized) pageFragments.unregisterFragmentLifecycleCallbacks(pageLifecycle)
         capsuleMotion?.release()
+        navTabs.values.forEach { it.icon.animate().cancel() }
         super.onDestroy()
         freezeRowPool.clear()
     }
@@ -812,7 +854,7 @@ class MainActivity : AppCompatActivity(), NavController.OnDestinationChangedList
         if (renderedHeaderDestination == destination.id) return
         renderedHeaderDestination = destination.id
         val ownsHeading = destination.id == R.id.nav_app_details || destination.id == R.id.nav_batch_actions ||
-            destination.id == R.id.nav_apps || destination.id == R.id.nav_settings
+            isAppsSection(destination.id) || destination.id == R.id.nav_settings
         if (::masthead.isInitialized) {
             appbar.setExpanded(true, false)
             configureHeaderScroll(destination.id == R.id.nav_home)
@@ -825,7 +867,7 @@ class MainActivity : AppCompatActivity(), NavController.OnDestinationChangedList
             placeStatusInset()
             masthead.importantForAccessibility = if (ownsHeading) android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else android.view.View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
         }
-        if (destination.id == R.id.nav_apps || destination.id == R.id.nav_about) {
+        if (isAppsSection(destination.id) || destination.id == R.id.nav_about) {
             masthead.post {
                 if (hostNavController.currentDestination?.id == destination.id && supportActionBar?.title == destination.label)
                     supportActionBar?.title = ""

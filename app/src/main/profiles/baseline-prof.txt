@@ -28,3 +28,7 @@ Lcom/aistra/hail/ui/apps/AppsFragment;
 Lcom/aistra/hail/ui/apps/UnifiedControlView;
 Lcom/aistra/hail/ui/apps/FrostAppRow;
 HPLcom/aistra/hail/ui/apps/AppsFragment;->onResume()V
+
+Lcom/aistra/hail/ui/apps/FirewallSectionFragment;
+Lcom/aistra/hail/ui/apps/LockSectionFragment;
+Lcom/aistra/hail/ui/apps/SectionResourcesKt;

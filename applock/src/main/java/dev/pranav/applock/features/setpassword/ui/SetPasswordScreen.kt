@@ -58,13 +58,14 @@ import dev.pranav.applock.ui.icons.Backspace
 @Composable
 fun SetPasswordScreen(
     navController: NavController,
-    isFirstTimeSetup: Boolean
+    isFirstTimeSetup: Boolean,
+    alreadyVerified: Boolean = false
 ) {
     var passwordState by remember { mutableStateOf("") }
     var confirmPasswordState by remember { mutableStateOf("") }
     var isConfirmationMode by remember { mutableStateOf(false) }
 
-    var isVerifyOldPasswordMode by remember { mutableStateOf(!isFirstTimeSetup) }
+    var isVerifyOldPasswordMode by remember { mutableStateOf(!isFirstTimeSetup && !alreadyVerified) }
 
     var showMismatchError by remember { mutableStateOf(false) }
     var showLengthError by remember { mutableStateOf(false) }
@@ -351,14 +352,17 @@ fun SetPasswordScreen(
 
                                         else -> {
                                             if (passwordState == confirmPasswordState) {
-                                                appLockRepository?.setPassword(passwordState)
-                                                Toast.makeText(
-                                                    context,
-                                                    context.getString(R.string.password_set_successfully_toast),
-                                                    Toast.LENGTH_SHORT
-                                                ).show()
+                                                if (appLockRepository?.setCredential(PreferencesRepository.LOCK_TYPE_PIN, passwordState) == true) {
+                                                    Toast.makeText(
+                                                        context,
+                                                        context.getString(R.string.password_set_successfully_toast),
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
 
-                                                navController.finishPasswordSetup(isFirstTimeSetup)
+                                                    navController.finishPasswordSetup(isFirstTimeSetup)
+                                                } else {
+                                                    Toast.makeText(context, "Unable to save credential", Toast.LENGTH_SHORT).show()
+                                                }
                                             } else {
                                                 showMismatchError = true
                                                 confirmPasswordState = ""
@@ -501,7 +505,7 @@ fun SetPasswordScreen(
                                 }
                             } else {
                                 isConfirmationMode = false
-                                if (!isFirstTimeSetup) {
+                                if (!isFirstTimeSetup && !alreadyVerified) {
                                     isVerifyOldPasswordMode = true
                                 }
                             }
@@ -598,23 +602,16 @@ fun SetPasswordScreen(
 
                                         else -> {
                                             if (passwordState == confirmPasswordState) {
-                                                appLockRepository?.setLockType(PreferencesRepository.LOCK_TYPE_PIN)
-                                                appLockRepository?.setPassword(passwordState)
-                                                Toast.makeText(
-                                                    context,
-                                                    context.getString(R.string.password_set_successfully_toast),
-                                                    Toast.LENGTH_SHORT
-                                                ).show()
+                                                if (appLockRepository?.setCredential(PreferencesRepository.LOCK_TYPE_PIN, passwordState) == true) {
+                                                    Toast.makeText(
+                                                        context,
+                                                        context.getString(R.string.password_set_successfully_toast),
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
 
-                                                navController.navigate(Screen.Main.route) {
-                                                    popUpTo(Screen.SetPassword.route) {
-                                                        inclusive = true
-                                                    }
-                                                    if (isFirstTimeSetup) {
-                                                        popUpTo(Screen.AppIntro.route) {
-                                                            inclusive = true
-                                                        }
-                                                    }
+                                                    navController.finishPasswordSetup(isFirstTimeSetup)
+                                                } else {
+                                                    Toast.makeText(context, "Unable to save credential", Toast.LENGTH_SHORT).show()
                                                 }
                                             } else {
                                                 showMismatchError = true

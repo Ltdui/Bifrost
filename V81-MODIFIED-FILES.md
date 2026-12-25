@@ -1,0 +1,75 @@
+# Byfrost v81 modified files
+Base: v80 source archive.
+
+53 changed, 547 previous files byte-identical, 14 added.
+
+## Modified
+- `.github/workflows/android.yml`
+- `BUILD-AND-VERIFICATION.md`
+- `app/build.gradle.kts`
+- `app/src/main/AndroidManifest.xml`
+- `app/src/main/kotlin/com/aistra/hail/app/AppManager.kt`
+- `app/src/main/kotlin/com/aistra/hail/app/HailApi.kt`
+- `app/src/main/kotlin/com/aistra/hail/app/HailData.kt`
+- `app/src/main/kotlin/com/aistra/hail/services/AutoFreezeService.kt`
+- `app/src/main/kotlin/com/aistra/hail/ui/api/ApiActivity.kt`
+- `app/src/main/kotlin/com/aistra/hail/ui/apps/AppsFragment.kt`
+- `app/src/main/kotlin/com/aistra/hail/ui/frost/FrostActionsFragment.kt`
+- `app/src/main/kotlin/com/aistra/hail/ui/home/PagerFragment.kt`
+- `app/src/main/kotlin/com/aistra/hail/ui/main/MainActivity.kt`
+- `app/src/main/kotlin/com/aistra/hail/ui/settings/SettingsFragment.kt`
+- `app/src/main/kotlin/com/aistra/hail/utils/HDhizuku.kt`
+- `app/src/main/kotlin/com/aistra/hail/utils/HFiles.kt`
+- `app/src/main/kotlin/com/aistra/hail/utils/HIsland.kt`
+- `app/src/main/kotlin/com/aistra/hail/utils/HPolicy.kt`
+- `app/src/main/kotlin/com/aistra/hail/utils/HShell.kt`
+- `app/src/main/kotlin/com/aistra/hail/utils/HShizuku.kt`
+- `app/src/main/kotlin/com/aistra/hail/utils/HShortcuts.kt`
+- `app/src/main/kotlin/com/aistra/hail/work/AutoFreezeWorker.kt`
+- `app/src/main/kotlin/com/aistra/hail/work/FrozenWorker.kt`
+- `app/src/main/kotlin/com/aistra/hail/xposed/LaunchAppHook.kt`
+- `app/src/main/res/xml/hail_suite_backup.xml`
+- `app/src/main/res/xml/hail_suite_transfer.xml`
+- `applock/build.gradle.kts`
+- `applock/src/main/AndroidManifest.xml`
+- `applock/src/main/java/dev/pranav/applock/AppLockApplication.kt`
+- `applock/src/main/java/dev/pranav/applock/MainActivity.kt`
+- `applock/src/main/java/dev/pranav/applock/core/broadcast/BootReceiver.kt`
+- `applock/src/main/java/dev/pranav/applock/core/navigation/AppNavigator.kt`
+- `applock/src/main/java/dev/pranav/applock/core/utils/LogUtils.kt`
+- `applock/src/main/java/dev/pranav/applock/core/utils/SecurityUtils.kt`
+- `applock/src/main/java/dev/pranav/applock/data/repository/AppLockRepository.kt`
+- `applock/src/main/java/dev/pranav/applock/data/repository/PreferencesRepository.kt`
+- `applock/src/main/java/dev/pranav/applock/features/lockscreen/ui/AlphanumericPasswordOverlayScreen.kt`
+- `applock/src/main/java/dev/pranav/applock/features/lockscreen/ui/LockScreenOverlayManager.kt`
+- `applock/src/main/java/dev/pranav/applock/features/lockscreen/ui/MinimalPinPrompt.kt`
+- `applock/src/main/java/dev/pranav/applock/features/lockscreen/ui/PasswordOverlayScreen.kt`
+- `applock/src/main/java/dev/pranav/applock/features/setpassword/ui/AlphanumericSetPasswordScreen.kt`
+- `applock/src/main/java/dev/pranav/applock/features/setpassword/ui/PatternSetPasswordScreen.kt`
+- `applock/src/main/java/dev/pranav/applock/features/setpassword/ui/SetPasswordScreen.kt`
+- `applock/src/main/java/dev/pranav/applock/features/settings/ui/SettingsScreen.kt`
+- `applock/src/main/java/dev/pranav/applock/services/AppLockAccessibilityService.kt`
+- `applock/src/main/java/dev/pranav/applock/services/ShizukuAppLockService.kt`
+- `applock/src/main/java/dev/pranav/applock/services/UsageLockService.kt`
+- `applock/src/main/res/xml/lock_file_paths.xml`
+- `build.gradle.kts`
+- `lockintro/build.gradle.kts`
+- `verification/check_suite.py`
+- `verification/run_policy_checks.sh`
+- `verification/verify_frost.py`
+
+## Added
+- `BUILD-AND-VERIFICATION-v24-ARCHIVE.md`
+- `BYFROST-81-SECURITY-REPORT.md`
+- `V81-MODIFIED-FILES.md`
+- `app/lint-baseline.xml`
+- `app/src/main/kotlin/com/aistra/hail/utils/BoundedProcess.kt`
+- `app/src/main/kotlin/com/aistra/hail/utils/FileChannelCopy.kt`
+- `app/src/main/kotlin/com/aistra/hail/utils/UninstallRequests.kt`
+- `applock/src/androidTest/java/dev/pranav/applock/data/repository/CredentialMigrationInstrumentedTest.kt`
+- `applock/src/main/java/dev/pranav/applock/data/repository/CredentialThrottle.kt`
+- `lockintro/src/test/java/dev/pranav/appintro/SpringPressTokensTest.kt`
+- `verification/BoundedProcessCases.kt`
+- `verification/FileCopyCases.kt`
+- `verification/SecurityPolicyCases.kt`
+- `verification/check_v81_security.py`

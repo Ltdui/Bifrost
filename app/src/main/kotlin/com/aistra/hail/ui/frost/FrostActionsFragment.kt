@@ -149,7 +149,7 @@ class FrostActionsFragment : com.aistra.hail.ui.main.FrostMotionFragment() {
                 add(action(if (frozen) R.string.action_unfreeze else R.string.action_freeze,
                     if (frozen) FrostDetailActionKind.Unfreeze else FrostDetailActionKind.Freeze,
                     pkg != BuildConfig.APPLICATION_ID) {
-                    setFrozen(!frozen, listOf(item))
+                    viewLifecycleOwner.lifecycleScope.launch { setFrozen(!frozen, listOf(item)) }
                 })
                 add(action(R.string.action_deferred_task, enabled = pkg != BuildConfig.APPLICATION_ID) {
                     defer(item, !frozen)
@@ -181,7 +181,7 @@ class FrostActionsFragment : com.aistra.hail.ui.main.FrostMotionFragment() {
                 })
                 if (pkg != BuildConfig.APPLICATION_ID) add(action(R.string.action_uninstall, FrostDetailActionKind.Remove) {
                     confirm(R.string.action_uninstall, getString(R.string.msg_uninstall)) {
-                        if (AppManager.uninstallApp(pkg)) invalidateScreen()
+                        viewLifecycleOwner.lifecycleScope.launch { if (AppManager.uninstallApp(pkg)) invalidateScreen() }
                     }
                 })
             } else if (info != null && pkg != BuildConfig.APPLICATION_ID) {
@@ -222,7 +222,10 @@ class FrostActionsFragment : com.aistra.hail.ui.main.FrostMotionFragment() {
             },
             onAddTag = if (checked) ({ editTags(listOf(pkg), TagEdit.Add) }) else null,
         ) {
-            if (installed && pkg != BuildConfig.APPLICATION_ID) {
+            // A Freeze row opens Freeze-specific details. Home's general app details
+            // still expose the existing advanced suite controls.
+            if (installed && pkg != BuildConfig.APPLICATION_ID &&
+                arguments?.getInt("suiteOrigin", R.id.nav_home) != R.id.nav_apps) {
                 SuiteAppControls(pkg, revision,
                     onFirewall = { (requireActivity() as com.aistra.hail.ui.main.MainActivity).openFirewallTab() },
                     onLock = {
@@ -242,10 +245,10 @@ class FrostActionsFragment : com.aistra.hail.ui.main.FrostMotionFragment() {
         val enabled = entries.isNotEmpty()
         val actions = listOf(
             action(R.string.action_freeze, FrostDetailActionKind.Freeze, enabled) {
-                if (setFrozen(true, entries)) finishBatch()
+                viewLifecycleOwner.lifecycleScope.launch { if (setFrozen(true, entries)) finishBatch() }
             },
             action(R.string.action_unfreeze, FrostDetailActionKind.Unfreeze, enabled) {
-                if (setFrozen(false, entries)) finishBatch()
+                viewLifecycleOwner.lifecycleScope.launch { if (setFrozen(false, entries)) finishBatch() }
             },
             action(R.string.action_tag_set, FrostDetailActionKind.AddTags, enabled) {
                 setBatchTags(packages)
@@ -302,7 +305,7 @@ class FrostActionsFragment : com.aistra.hail.ui.main.FrostMotionFragment() {
 
     private fun invalidateScreen() {
         generation.intValue += 1
-        app.setAutoFreezeService()
+        viewLifecycleOwner.lifecycleScope.launch { app.reconcileAutoFreezeFromHome() }
     }
 
     private fun saveApps() {
@@ -311,21 +314,10 @@ class FrostActionsFragment : com.aistra.hail.ui.main.FrostMotionFragment() {
     }
 
     private fun launchApp(pkg: String) {
-        if (AppManager.isAppFrozen(pkg) && AppManager.setAppFrozen(pkg, false)) invalidateScreen()
-        if (HailData.workingMode == HailData.MODE_ISLAND_HIDE) HIsland.ensureLaunchIntentExists(pkg)
-        app.packageManager.getLaunchIntentForPackage(pkg)?.let {
-            HShortcuts.addDynamicShortcut(pkg)
-            val lock = app.appLockRepository
-            if (lock.isProtectEnabled() && lock.isAppLocked(pkg) &&
-                (lock.getPassword() != null || lock.getPattern() != null)) {
-                startActivity(dev.pranav.applock.features.lockscreen.ui.SecureLaunchActivity.intent(requireContext(), pkg))
-            } else {
-                startActivity(it)
-            }
-        } ?: HUI.showToast(R.string.activity_not_found)
+        startActivity(HailApi.getIntentForPackage(HailApi.ACTION_LAUNCH, pkg))
     }
 
-    private fun setFrozen(frozen: Boolean, entries: List<AppInfo>): Boolean {
+    private suspend fun setFrozen(frozen: Boolean, entries: List<AppInfo>): Boolean {
         val message = when {
             HailData.workingMode == HailData.MODE_DEFAULT -> R.string.msg_guide
             HailData.workingMode == HailData.MODE_SHIZUKU_HIDE &&
@@ -336,11 +328,16 @@ class FrostActionsFragment : com.aistra.hail.ui.main.FrostMotionFragment() {
             dialog().setMessage(message).setPositiveButton(android.R.string.ok, null).show()
             return false
         }
-        val eligible = entries.distinctBy { it.packageName }.filter {
-            it.packageName != BuildConfig.APPLICATION_ID && !HPackages.isAppUninstalled(it.packageName) &&
-                AppManager.isAppFrozen(it.packageName) != frozen
+        val mode = HailData.workingMode
+        val snapshot = entries.toList()
+        val result = withContext(Dispatchers.IO) {
+            if (HailData.workingMode != mode) return@withContext null
+            val eligible = snapshot.distinctBy { it.packageName }.filter {
+                it.packageName != BuildConfig.APPLICATION_ID && !HPackages.isAppUninstalled(it.packageName) &&
+                    AppManager.isAppFrozen(it.packageName) != frozen
+            }
+            AppManager.setListFrozen(frozen, *eligible.toTypedArray())
         }
-        val result = AppManager.setListFrozen(frozen, *eligible.toTypedArray())
         if (result == null) {
             HUI.showToast(R.string.permission_denied)
             return false
@@ -353,8 +350,11 @@ class FrostActionsFragment : com.aistra.hail.ui.main.FrostMotionFragment() {
     private fun removeHome(packages: List<String>, unfreeze: Boolean, batch: Boolean) {
         val title = if (unfreeze) R.string.action_unfreeze_remove_home else R.string.action_remove_home
         confirm(title, getString(R.string.msg_selected, packages.size.toString())) {
+            viewLifecycleOwner.lifecycleScope.launch {
             if (!unfreeze || setFrozen(false, packages.map(::item))) {
-                val removed = packages.filter { !unfreeze || !AppManager.isAppFrozen(it) }
+                val removed = if (!unfreeze) packages else withContext(Dispatchers.IO) {
+                    packages.filter { !AppManager.isAppFrozen(it) }
+                }
                 removed.forEach { HailData.removeCheckedApp(it, false) }
                 saveApps()
                 if (batch) {
@@ -362,6 +362,7 @@ class FrostActionsFragment : com.aistra.hail.ui.main.FrostMotionFragment() {
                     publishSelection()
                     if (selected.isEmpty()) findNavController().navigateUp()
                 }
+            }
             }
         }
     }
@@ -501,7 +502,7 @@ class FrostActionsFragment : com.aistra.hail.ui.main.FrostMotionFragment() {
         dialog().setTitle(R.string.action_tag_add).setView(binding.root)
             .setPositiveButton(android.R.string.ok) { _, _ ->
                 val name = binding.editText.text.toString().trim()
-                val id = name.hashCode()
+                val id = HailData.nextTagId()
                 if (name.isEmpty() || HailData.tags.any { it.first == name || it.second == id }) return@setPositiveButton
                 HailData.tags.add(name to id)
                 HailData.saveTags()

@@ -53,18 +53,23 @@ internal data class FrostAppsResult(
 
 internal enum class FrostAppsMode { Browse, HomeList, Batch }
 
-class AppsViewModel(application: Application) : AndroidViewModel(application) {
+class AppsViewModel internal constructor(application: Application, private val section: UnifiedFeature) : AndroidViewModel(application) {
     val hasApps = MutableLiveData(false)
     val isRefreshing = MutableLiveData(false)
     val query = MutableLiveData("")
     internal val result = MutableLiveData<FrostAppsResult>()
     internal var mode = FrostAppsMode.Browse
+    internal var kind = when {
+        HailData.filterSystemApps && HailData.filterUserApps -> FreezeKind.All
+        HailData.filterSystemApps -> FreezeKind.System
+        else -> FreezeKind.User
+    }
     internal var featureFilter = FreezeState.All
     internal var internetOnly = false
     private val lockRepo = (application as AppLockApplication).appLockRepository
     private val context = application.applicationContext
     private var rulesJob: Job? = null
-    private var lastBackendRetry = -10_000L
+    private var screenActive = false
     fun retryLockBackendIfNeeded() {
         val now = android.os.SystemClock.elapsedRealtime()
         if (now - lastBackendRetry < 8_000L || lockRepo.autoBackend.status.value.active != null ||
@@ -73,7 +78,7 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
         lastBackendRetry = now
         lockRepo.autoBackend.reconcile(foregroundRetry = true)
     }
-    private var rules = lastProjection?.first?.rules ?: UnifiedRuleStatus()
+    private var rules = lastProjection[section]?.first?.rules ?: UnifiedRuleStatus()
     internal val ruleStatus = MutableLiveData(rules)
     internal data class UnifiedRuleStatus(
         val locked: Set<String> = emptySet(),
@@ -83,8 +88,31 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
         val configured: Boolean = false,
         val protectionReady: Boolean = false,
         val firewallEnabled: Boolean = false,
+        val firewallFallback: Boolean = true,
+        val loaded: Boolean = false,
     )
+    internal fun activateScreen() {
+        if (screenActive) return
+        screenActive = true
+        refreshRules()
+        updateDisplayAppList(refreshMetadata = false)
+    }
+
+    internal fun deactivateScreen() {
+        screenActive = false
+        rulesJob?.cancel()
+        filterJob?.cancel()
+        queryJob?.cancel()
+        // The user may leave during the debounce. Keep their actual search.
+        if (query.value != searchText) query.value = searchText
+        inFlightKey = null
+        spinnerJob?.cancel()
+        manualRefresh = false
+        isRefreshing.value = false
+    }
+
     fun refreshRules() {
+        if (!screenActive) return
         rulesJob?.cancel()
         rulesJob = viewModelScope.launch {
             val current = withContext(Dispatchers.IO) {
@@ -101,7 +129,7 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 val ready = configured && lockRepo.isProtectEnabled() && backendReady
                 UnifiedRuleStatus(lockRepo.getLockedApps(), config.rules, FirewallPrefs.mode.value,
-                    FirewallPrefs.confirmedTargets.value?.takeIf { it.policy == config && FirewallPrefs.mode.value != FirewallMode.STARTING }?.targets, configured, ready, config.enabled)
+                    FirewallPrefs.confirmedTargets.value?.takeIf { it.policy == config && FirewallPrefs.mode.value != FirewallMode.STARTING }?.targets, configured, ready, config.enabled, config.fallback, loaded = true)
             }
             rules = current
             if (ruleStatus.value != current) ruleStatus.value = current
@@ -119,10 +147,11 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
     private data class FilterKey(val snapshot: CatalogSnapshot, val mode: String, val query: String,
         val user: Boolean, val system: Boolean, val showFrozen: Boolean, val showActive: Boolean,
         val nineKey: Boolean, val fuzzy: Boolean, val sort: String?, val rules: UnifiedRuleStatus,
-        val feature: FreezeState, val internetOnly: Boolean)
+        val section: UnifiedFeature, val feature: FreezeState, val internetOnly: Boolean)
     private companion object {
-        // One last projection only, bounded to one catalog. No activity/view references.
-        private var lastProjection: Pair<FilterKey, FrostAppsResult>? = null
+        // At most one warm projection per destination; all use the same catalog/icon cache.
+        private val lastProjection = mutableMapOf<UnifiedFeature, Pair<FilterKey, FrostAppsResult>>()
+        private var lastBackendRetry = -10_000L
     }
 
     init {
@@ -182,16 +211,22 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun updateDisplayAppList(refreshMetadata: Boolean = true) {
+        if (!screenActive) return
         if (refreshMetadata) InstalledAppsRepository.requestRefresh()
         val snapshot = InstalledAppsRepository.current ?: return
+        // On the first scan, do not publish an empty firewall list before UID
+        // and INTERNET eligibility have arrived. Existing rows remain visible.
+        if (section == UnifiedFeature.Network && !snapshot.networkReady) return
         val key = FilterKey(snapshot, HailData.workingMode, query.value.orEmpty(),
-            HailData.filterUserApps, HailData.filterSystemApps, HailData.filterFrozenApps,
-            HailData.filterUnfrozenApps, HailData.nineKeySearch, HailData.fuzzySearch, HailData.sortBy,
-            rules, featureFilter, internetOnly)
+            kind != FreezeKind.System, kind != FreezeKind.User,
+            section != UnifiedFeature.Freeze || HailData.filterFrozenApps,
+            section != UnifiedFeature.Freeze || HailData.filterUnfrozenApps,
+            HailData.nineKeySearch, HailData.fuzzySearch, HailData.sortBy,
+            rules, section, sectionFilter(section, featureFilter), section == UnifiedFeature.Network && internetOnly)
         if (inFlightKey == key && filterJob?.isActive == true) return
         filterJob?.cancel()
         inFlightKey = null
-        lastProjection?.takeIf { it.first == key }?.let {
+        lastProjection[key.section]?.takeIf { it.first == key }?.let {
             if (result.value !== it.second) result.value = it.second
             finishRefresh()
             return
@@ -199,8 +234,8 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
         inFlightKey = key
         filterJob = viewModelScope.launch {
             beginRefresh()
-            val prior = lastProjection
-            val filtered = if (prior != null && prior.first.copy(rules = key.rules) == key &&
+            val prior = lastProjection[key.section]
+            val filtered = if (key.section == UnifiedFeature.Freeze && prior != null && prior.first.copy(rules = key.rules) == key &&
                 canReuseUnifiedProjection(key.feature, prior.first.rules.locked - key.snapshot.byPackage.keys,
                     key.rules.locked - key.snapshot.byPackage.keys)) {
                 // Rule-only changes reuse existing sorted metadata and identities. Only changed
@@ -212,14 +247,14 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
                     })
                 }
             } else filterList(key)
-            lastProjection = key to filtered
+            lastProjection[key.section] = key to filtered
             if (result.value != filtered) result.value = filtered
             finishRefresh()
         }
     }
 
     private suspend fun filterList(key: FilterKey): FrostAppsResult = withContext(Dispatchers.Default) {
-        val missingLocked = (key.rules.locked - key.snapshot.byPackage.keys).map { pkg ->
+        val missingLocked = (if (key.section == UnifiedFeature.Lock) key.rules.locked - key.snapshot.byPackage.keys else emptySet()).map { pkg ->
             com.aistra.hail.utils.CatalogEntry(ApplicationInfo().apply { packageName = pkg }, pkg, false, false)
         }
         val matched = (key.snapshot.entries + missingLocked).mapNotNull { entry ->
@@ -238,7 +273,8 @@ class AppsViewModel(application: Application) : AndroidViewModel(application) {
                 entry.installed), key)
         }
         val visible = matched.filter {
-            (if (it.frozen) key.showFrozen else key.showActive) &&
+            sectionIncludes(key.section, it.lockEligible, it.networkEligible, it.networkMask) &&
+                (if (it.frozen) key.showFrozen else key.showActive) &&
                 matchesUnifiedFilter(key.feature, it.frozen, it.locked, it.networkMask, it.networkEligible)
         }
         val rows = when (key.sort) {

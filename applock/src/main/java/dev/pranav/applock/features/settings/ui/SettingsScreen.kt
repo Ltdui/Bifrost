@@ -1,5 +1,7 @@
 package dev.pranav.applock.features.settings.ui
 
+import kotlinx.coroutines.launch
+
 import dev.pranav.appintro.motion.SpringFilledTonalButton
 import dev.pranav.appintro.motion.SpringIconButton
 import dev.pranav.appintro.motion.SpringRadioButton
@@ -73,6 +75,7 @@ fun SettingsScreen(
     navController: NavController,
     onClose: (() -> Unit)? = null,
 ) {
+    val exportScope = androidx.compose.runtime.rememberCoroutineScope()
     val context = LocalContext.current
     val appLockRepository = context.appLockRepository()
     var appProtection by remember { mutableStateOf(appLockRepository.isProtectEnabled()) }
@@ -433,7 +436,7 @@ fun SettingsScreen(
                             icon = Icons.Outlined.Security,
                             title = stringResource(R.string.settings_Screen_export_audit),
                             subtitle = stringResource(R.string.settings_screen_export_audit_desc),
-                            onClick = {
+                            onClick = { exportScope.launch {
                                 val uri = LogUtils.exportAuditLogs()
                                 if (uri != null) {
                                     val shareIntent = Intent(Intent.ACTION_SEND).apply {
@@ -451,13 +454,13 @@ fun SettingsScreen(
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 }
-                            }
+                            } }
                         ),
                         ActionSettingItem(
                             icon = Icons.Outlined.BugReport,
                             title = stringResource(R.string.settings_screen_export_logs_title),
                             subtitle = stringResource(R.string.settings_screen_export_logs_desc),
-                            onClick = {
+                            onClick = { exportScope.launch {
                                 val uri = LogUtils.exportLogs()
                                 if (uri != null) {
                                     val shareIntent = Intent(Intent.ACTION_SEND).apply {
@@ -475,7 +478,7 @@ fun SettingsScreen(
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 }
-                            }
+                            } }
                         ),
                         ToggleSettingItem(
                             icon = Icons.Default.Troubleshoot,

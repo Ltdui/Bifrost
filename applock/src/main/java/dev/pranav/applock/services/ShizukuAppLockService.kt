@@ -31,6 +31,7 @@ class ShizukuAppLockService : Service() {
     private val appLockRepository: AppLockRepository by lazy { applicationContext.appLockRepository() }
     private var shizukuActivityManager: ShizukuActivityManager? = null
     private var previousForegroundPackage = ""
+    private var lastNotificationText: String? = null
 
     private val notificationManager: NotificationManager by lazy {
         getSystemService(NotificationManager::class.java)
@@ -47,10 +48,17 @@ class ShizukuAppLockService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        if ((application as? dev.pranav.applock.AppLockApplication)?.repositoryReady != true) {
+            stopSelf(); return
+        }
         startForegroundService()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if ((application as? dev.pranav.applock.AppLockApplication)?.repositoryReady != true) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (!shouldStartService(appLockRepository, this::class.java) &&
             appLockRepository.getBackendImplementation() != BackendImplementation.AUTO
         ) {
@@ -110,8 +118,10 @@ class ShizukuAppLockService : Service() {
     }
 
     override fun onDestroy() {
-        stopDetector()
-        appLockRepository.autoBackend.detachHost(this)
+        if ((application as? dev.pranav.applock.AppLockApplication)?.repositoryReady == true) {
+            stopDetector()
+            appLockRepository.autoBackend.detachHost(this)
+        }
         isServiceRunning = false
         notificationManager.cancel(NOTIFICATION_ID)
         super.onDestroy()
@@ -119,6 +129,7 @@ class ShizukuAppLockService : Service() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
+        if ((application as? dev.pranav.applock.AppLockApplication)?.repositoryReady != true) return
         if (appLockRepository.getBackendImplementation() == BackendImplementation.AUTO) return
         if (shouldStartService(appLockRepository, this::class.java)) {
             try {
@@ -151,7 +162,8 @@ class ShizukuAppLockService : Service() {
     @RequiresApi(Build.VERSION_CODES.P)
     private fun startForegroundService() {
         createNotificationChannel()
-        val notification = createNotification()
+        val message = notificationText()
+        val notification = createNotification(message)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             val type = determineForegroundServiceType()
@@ -159,22 +171,13 @@ class ShizukuAppLockService : Service() {
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
+        lastNotificationText = message
     }
 
     @RequiresApi(Build.VERSION_CODES.P)
-    private fun determineForegroundServiceType(): Int {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            val dpm = getSystemService(DEVICE_POLICY_SERVICE) as DevicePolicyManager
-            val component = ComponentName(this, DeviceAdmin::class.java)
-
-            return if (dpm.isAdminActive(component)) {
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED
-            } else {
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-            }
-        }
-        return 0
-    }
+    private fun determineForegroundServiceType(): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
 
     private fun createNotificationChannel() {
         val serviceChannel = NotificationChannel(
@@ -185,26 +188,32 @@ class ShizukuAppLockService : Service() {
         notificationManager.createNotificationChannel(serviceChannel)
     }
 
-    private fun createNotification(): Notification {
+    private fun notificationText(): String =
+        if (appLockRepository.getBackendImplementation() == BackendImplementation.AUTO) {
+            getString(when (appLockRepository.autoBackend.status.value.active) {
+                BackendImplementation.SHIZUKU -> R.string.auto_active_shizuku
+                BackendImplementation.ACCESSIBILITY -> R.string.auto_active_accessibility
+                else -> R.string.auto_protection_inactive
+            })
+        } else "Protecting your apps with Shizuku"
+
+    private fun createNotification(message: String): Notification {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("AppLock")
-            .setContentText(
-                if (appLockRepository.getBackendImplementation() == BackendImplementation.AUTO) {
-                    getString(when (appLockRepository.autoBackend.status.value.active) {
-                        BackendImplementation.SHIZUKU -> R.string.auto_active_shizuku
-                        BackendImplementation.ACCESSIBILITY -> R.string.auto_active_accessibility
-                        else -> R.string.auto_protection_inactive
-                    })
-                } else "Protecting your apps with Shizuku",
-            )
+            .setContentText(message)
             .setSmallIcon(R.drawable.baseline_shield_24)
             .setPriority(NotificationCompat.PRIORITY_MIN)
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
             .build()
     }
 
     fun updateAutoNotification() {
-        if (isServiceRunning) notificationManager.notify(NOTIFICATION_ID, createNotification())
+        if (!isServiceRunning) return
+        val message = notificationText()
+        if (message == lastNotificationText) return
+        runCatching { notificationManager.notify(NOTIFICATION_ID, createNotification(message)) }
+            .onSuccess { lastNotificationText = message }
     }
 
     private fun setupShizukuActivityManager() {
@@ -235,14 +244,15 @@ class ShizukuAppLockService : Service() {
 
                 val triggerExclusions = appLockRepository.getTriggerExcludedApps()
                 if (triggeringPackage in triggerExclusions) {
-                    LogUtils.d(
+                    if (triggeringPackage != packageName) LogUtils.d(
                         TAG,
                         "Trigger app $triggeringPackage is excluded, skipping lock for $packageName"
                     )
                     return@ShizukuActivityManager
                 }
 
-                LogUtils.d(TAG, "Current package=$packageName, trigger=$triggeringPackage")
+                if (triggeringPackage != packageName)
+                    LogUtils.d(TAG, "Current package=$packageName, trigger=$triggeringPackage")
                 checkAndLockApp(packageName, triggeringPackage)
             }
     }

@@ -101,16 +101,16 @@ class FrostChecks(unittest.TestCase):
         self.assertIn("else getString(R.string.app_name)", pager.split("private fun updateBarTitle()")[1].split("}", 1)[0])
         self.assertIn("R.string.msg_selected", pager.split("private fun updateBarTitle()")[1].split("}", 1)[0])
         self.assertNotIn("Text(stringResource(R.string.app_name)", dashboard)
-        self.assertIn("BifrostHeroSubtitle", dashboard)
+        self.assertIn("R.string.frost_frozen_apps", dashboard)
 
     def test_all_routes(self):
         routes = ET.parse(res/"navigation/mobile_navigation.xml").getroot()
         self.assertEqual({n.get(android+"id").split("/")[-1] for n in routes},
-                         {"nav_home","nav_apps","nav_settings","nav_about","nav_app_details","nav_batch_actions","nav_firewall","nav_app_lock"})
+                         {"nav_home","nav_apps","nav_firewall","nav_app_lock","nav_settings","nav_about","nav_app_details","nav_batch_actions"})
 
     def test_shipped_app_compatibility(self):
         g = (app/"build.gradle.kts").read_text()
-        self.assertRegex(g,r'applicationId\s*=.*"com\.aistra\.hail"')
+        self.assertIn('holdPreview -> "com.aistra.hail.freezehold.stable72"', g)
         self.assertRegex(g,r'minSdk\s*=\s*26\b')
         self.assertIn("isMinifyEnabled = true",g)
         self.assertIn("isShrinkResources = true",g)
@@ -134,7 +134,7 @@ class FrostChecks(unittest.TestCase):
     def test_one_tap_freeze_preserves_unfreeze_confirmation(self):
         s = (code/"ui/home/PagerFragment.kt").read_text()
         quick = s.split("private fun freezeNonWhitelistedManaged",1)[1].split("private fun runManagedAction",1)[0]
-        for token in ["HailData.checkedList", "whitelisted = entry.whitelisted", "AppInfo.State.UNFROZEN", "setListFrozen(true, targets)"]:
+        for token in ["HailData.checkedList", "isQuickFreezeTarget(entry.packageName, ownPackage, entry.whitelisted", "setListFrozen(true, targets, quick = true)"]:
             self.assertIn(token, quick)
         self.assertNotIn("MaterialAlertDialogBuilder", quick)
         other = s.split("private fun runManagedAction",1)[1].split("private fun showFrostBatch",1)[0]
@@ -149,7 +149,8 @@ class FrostChecks(unittest.TestCase):
             self.assertIn(token, code_text)
         self.assertIn("setEnterAnim(0).setExitAnim(0).setPopEnterAnim(0).setPopExitAnim(0)", code_text)
         self.assertIn("pageFragments.primaryNavigationFragment !== fragment", code_text)
-        self.assertIn("page.animate().translationX(0f)", code_text)
+        self.assertIn("FrostNavMotion.springStep", (code/"ui/main/FrostPageSlide.kt").read_text())
+        self.assertIn("translationX = 0f", (code/"ui/main/FrostPageSlide.kt").read_text())
         self.assertNotIn("R.anim.frost_exit", code_text)
         self.assertNotIn("R.anim.frost_enter", code_text)
 

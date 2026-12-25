@@ -85,7 +85,7 @@ abstract class FrostMotionFragment : Fragment() {
         val page = view ?: return super.onCreateAnimator(transit, enter, nextAnim)
         // Root-to-root alpha fades made both pages transparent, and kept a paused Lock
         // route over the incoming content. Only the new route animates. The exit effect
-        // completes in this same transaction, avoiding a second full-screen render layer.
+        // is a visually inert, minimum seekable effect, avoiding a second visible motion layer.
         if (!enter) {
             routeMotion?.cancel()
             page.translationX = 0f
@@ -98,8 +98,11 @@ abstract class FrostMotionFragment : Fragment() {
         if (!ValueAnimator.areAnimatorsEnabled() || host?.motionEnabled() == false) {
             page.translationX = 0f
             page.alpha = 1f
-            // Return a zero-duration animator so FragmentManager doesn't fall back to the XML.
-            return ObjectAnimator.ofFloat(page, View.ALPHA, 1f).apply { this.duration = 0 }
+            // A nonzero no-op is necessary even with reduced motion because
+            // FragmentManager may seek a saved transition during predictive back.
+            return ObjectAnimator.ofFloat(page, View.ALPHA, 1f).apply {
+                this.duration = FrostNavMotion.SAFE_SEEK_DURATION_MS
+            }
         }
         val previous = routeMotion
         val fromX = if (previous?.isRunning == true) page.translationX else -distance

@@ -651,8 +651,19 @@ class PagerFragment : MainFragment(), PagerAdapter.OnItemClickListener, PagerAda
                 7 -> exportToClipboard(listOf(info))
                 8 -> removeCheckedApp(pkg)
                 9 -> {
-                    setListFrozen(false, listOf(info), false)
-                    if (!AppManager.isAppFrozen(pkg)) removeCheckedApp(pkg)
+                    if (holdBatchBusy || HailData.workingMode == HailData.MODE_DEFAULT) return@setItems
+                    val mode = HailData.workingMode
+                    holdBatchBusy = true
+                    viewLifecycleOwner.lifecycleScope.launch {
+                        try {
+                            val removed = withContext(Dispatchers.IO) {
+                                mode == HailData.workingMode && (!AppManager.isAppFrozen(pkg) ||
+                                    (AppManager.setAppFrozen(pkg, false) && !AppManager.isAppFrozen(pkg)))
+                            }
+                            if (removed) removeCheckedApp(pkg)
+                            else HUI.showToast(R.string.permission_denied)
+                        } finally { holdBatchBusy = false }
+                    }
                 }
             }
         }.setNeutralButton(R.string.suite_app_controls) { _, _ ->
@@ -708,12 +719,12 @@ class PagerFragment : MainFragment(), PagerAdapter.OnItemClickListener, PagerAda
         ) { _, which ->
             when (which) {
                 0 -> {
-                    setListFrozen(true, selectedList, false)
+                    setListFrozen(true, selectedList.toList())
                     deselect()
                 }
 
                 1 -> {
-                    setListFrozen(false, selectedList, false)
+                    setListFrozen(false, selectedList.toList())
                     deselect()
                 }
 
@@ -731,12 +742,25 @@ class PagerFragment : MainFragment(), PagerAdapter.OnItemClickListener, PagerAda
                 }
 
                 5 -> {
-                    setListFrozen(false, selectedList, false)
-                    selectedList.forEach {
-                        if (!AppManager.isAppFrozen(it.packageName)) removeCheckedApp(it.packageName, false)
+                    if (holdBatchBusy || HailData.workingMode == HailData.MODE_DEFAULT) return@setItems
+                    val packages = selectedList.map { it.packageName }
+                    val mode = HailData.workingMode
+                    holdBatchBusy = true
+                    viewLifecycleOwner.lifecycleScope.launch {
+                        try {
+                            val removed = withContext(Dispatchers.IO) {
+                                packages.filter { pkg ->
+                                    mode == HailData.workingMode &&
+                                        (!AppManager.isAppFrozen(pkg) ||
+                                            (AppManager.setAppFrozen(pkg, false) && !AppManager.isAppFrozen(pkg)))
+                                }
+                            }
+                            removed.forEach { removeCheckedApp(it, false) }
+                            HailData.saveApps()
+                            if (removed.size != packages.size) HUI.showToast("${packages.size - removed.size} operations failed", true)
+                            deselect()
+                        } finally { holdBatchBusy = false }
                     }
-                    HailData.saveApps()
-                    deselect()
                 }
             }
         }.setNegativeButton(R.string.action_deselect) { _, _ ->
@@ -815,34 +839,11 @@ class PagerFragment : MainFragment(), PagerAdapter.OnItemClickListener, PagerAda
     }
 
     private fun launchApp(packageName: String) {
-        if (AppManager.isAppFrozen(packageName)) {
-            if (!AppManager.setAppFrozen(packageName, false)) {
-                HUI.showToast(R.string.permission_denied)
-                return
-            }
-            updateCurrentList()
-        }
-        if (HailData.workingMode == HailData.MODE_ISLAND_HIDE) {
-            HIsland.ensureLaunchIntentExists(packageName)
-        }
-        app.packageManager.getLaunchIntentForPackage(packageName)?.let { launcher ->
-            HShortcuts.addDynamicShortcut(packageName)
-            val lock = app.appLockRepository
-            val requiresLock = lock.isProtectEnabled() && lock.isAppLocked(packageName) &&
-                (lock.getPassword() != null || lock.getPattern() != null)
-            val intent = if (requiresLock) SecureLaunchActivity.intent(requireContext(), packageName) else launcher
-            try {
-                startActivity(intent)
-            } catch (_: android.content.ActivityNotFoundException) {
-                HUI.showToast(R.string.activity_not_found)
-            } catch (_: SecurityException) {
-                HUI.showToast(R.string.permission_denied)
-            }
-        } ?: HUI.showToast(R.string.activity_not_found)
+        startActivity(HailApi.getIntentForPackage(HailApi.ACTION_LAUNCH, packageName))
     }
 
     private fun setListFrozen(
-        frozen: Boolean, list: List<AppInfo> = HailData.checkedList, updateList: Boolean = true, quick: Boolean = false
+        frozen: Boolean, list: List<AppInfo> = HailData.checkedList, quick: Boolean = false
     ) {
         if (holdBatchBusy) return
         if (HailData.workingMode == HailData.MODE_DEFAULT) {
@@ -858,7 +859,7 @@ class PagerFragment : MainFragment(), PagerAdapter.OnItemClickListener, PagerAda
                 }
             }
         }
-        if (updateList) {
+        run {
             val mode = HailData.workingMode
             val snapshot = list.toList()
             holdBatchBusy = true
@@ -886,17 +887,7 @@ class PagerFragment : MainFragment(), PagerAdapter.OnItemClickListener, PagerAda
             }
             return
         }
-        // Coupled remove-after-unfreeze flows remain synchronous until their transaction can be tested.
-        val filtered = list.filter { AppManager.isAppFrozen(it.packageName) != frozen }
-        when (val result = AppManager.setListFrozen(frozen, *filtered.toTypedArray())) {
-            null -> HUI.showToast(R.string.permission_denied)
-            else -> {
-                if (updateList) updateCurrentList()
-                HUI.showToast(
-                    if (frozen) R.string.msg_freeze else R.string.msg_unfreeze, result
-                )
-            }
-        }
+
     }
 
     private fun showTagDialog(list: List<AppInfo>? = null) {
@@ -909,8 +900,9 @@ class PagerFragment : MainFragment(), PagerAdapter.OnItemClickListener, PagerAda
         SpringDialogBuilder(activity).setTitle(if (list != null) R.string.action_tag_add else R.string.action_tag_set)
             .setView(binding.root).setPositiveButton(android.R.string.ok) { _, _ ->
                 val tagName = binding.editText.text.toString()
-                val tagId = tagName.hashCode()
-                if (HailData.tags.any { it.first == tagName || it.second == tagId }) return@setPositiveButton
+                val tagId = if (list != null) HailData.nextTagId() else
+                    HailData.tags.getOrNull(tabLayout.selectedTabPosition)?.second ?: return@setPositiveButton
+                if (tagName.isBlank() || HailData.tags.any { it.first == tagName && (list != null || it.second != tagId) }) return@setPositiveButton
                 if (list != null) { // Add tag
                     HailData.tags.add(tagName to tagId)
                     homeAdapter.notifyItemInserted(homeAdapter.itemCount - 1)

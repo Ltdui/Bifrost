@@ -13,10 +13,9 @@ import android.os.HandlerThread
 import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
 import com.aistra.hail.HailApp.Companion.app
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
-import kotlin.time.Duration.Companion.milliseconds
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 object HIsland {
     const val PERMISSION_FREEZE_PACKAGE = "com.oasisfeng.island.permission.FREEZE_PACKAGE"
@@ -69,22 +68,21 @@ object HIsland {
                 EXTRA_CALLER_ID, PendingIntent.getActivity(app, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
             )
         }
-        val result = CompletableDeferred<Boolean>()
+        val latch = CountDownLatch(1)
+        val result = AtomicBoolean(false)
         app.sendOrderedBroadcast(
             intent, null, object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
                     if (resultCode != Activity.RESULT_OK) {
                         HLog.i("HIsland", resultData)
                     }
-                    result.complete(resultCode == Activity.RESULT_OK)
+                    result.set(resultCode == Activity.RESULT_OK)
+                    latch.countDown()
                 }
             }, handler, Activity.RESULT_OK, null, null
         )
-        return runBlocking {
-            runCatching {
-                withTimeout(500.milliseconds) { result.await() }
-            }.getOrElse { false }
-        }
+        return try { latch.await(500, TimeUnit.MILLISECONDS) && result.get() }
+        catch (_: InterruptedException) { Thread.currentThread().interrupt(); false }
     }
 
     fun setAppHidden(packageName: String, hidden: Boolean): Boolean =
@@ -93,12 +91,12 @@ object HIsland {
     fun setAppSuspended(packageName: String, suspended: Boolean): Boolean =
         HTarget.N && setAppFrozen(packageName, if (suspended) ACTION_SUSPEND else ACTION_UNSUSPEND)
 
-    fun ensureLaunchIntentExists(packageName: String) {
+    suspend fun ensureLaunchIntentExists(packageName: String) {
         // Check every 100ms whether the launch intent for `packageName` exists.
         // Stay for a maximum of 500ms.
         for (i in 0..<5) {
             if (app.packageManager.getLaunchIntentForPackage(packageName) != null) return
-            Thread.sleep(100)
+            kotlinx.coroutines.delay(100)
         }
     }
 }

@@ -209,6 +209,13 @@ object HailData {
         })
     }
 
+    fun nextTagId(): Int {
+        val used = tags.mapTo(hashSetOf()) { it.second }
+        var id = 1
+        while (id in used) { check(id < Int.MAX_VALUE); id++ }
+        return id
+    }
+
     val tags: MutableList<Pair<String, Int>> by lazy {
         mutableListOf<Pair<String, Int>>().apply {
             runCatching {

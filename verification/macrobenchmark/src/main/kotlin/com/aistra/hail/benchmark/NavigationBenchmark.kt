@@ -24,8 +24,8 @@ class NavigationBenchmark {
             ?: error("Navigation pill not found: use portrait phone and complete app login before test")
         val rect = bar.visibleBounds
         check(rect.width() > 0 && rect.height() > 0)
-        // The actual View navigation pill has three equal weighted item widths.
-        check(device.click(rect.left + (rect.width() * (2 * index + 1)) / 6, rect.centerY()))
+        // The actual View navigation pill has five equal weighted item widths.
+        check(device.click(rect.left + (rect.width() * (2 * index + 1)) / 10, rect.centerY()))
         if (settled) device.waitForIdle()
     }
 
@@ -43,7 +43,7 @@ class NavigationBenchmark {
         iterations = 5,
         setupBlock = { openPill() },
     ) {
-        for (from in 0..2) for (to in 0..2) if (from != to) {
+        for (from in 0..4) for (to in 0..4) if (from != to) {
             tapTab(from)
             tapTab(to)
         }
@@ -57,7 +57,7 @@ class NavigationBenchmark {
         setupBlock = { openPill() },
     ) {
         repeat(3) {
-            for (tab in intArrayOf(2, 1, 0, 2, 0, 1, 2, 1, 0)) tapTab(tab, settled = false)
+            for (tab in intArrayOf(4, 1, 0, 2, 3, 1, 4, 2, 0)) tapTab(tab, settled = false)
         }
         device.waitForIdle()
     }
@@ -69,12 +69,12 @@ class NavigationBenchmark {
         iterations = 5,
         setupBlock = { openPill() },
     ) {
-        for (tab in intArrayOf(1, 0, 1, 0)) {
+        for (tab in intArrayOf(1, 2, 3, 4, 0)) {
             tapTab(tab)
             val w = device.displayWidth
             val h = device.displayHeight
             device.swipe(w / 2, h * 3 / 4, w / 2, h / 3, 8)
-            tapTab((tab + 1) % 3, settled = false)
+            tapTab((tab + 1) % 5, settled = false)
         }
         device.waitForIdle()
     }

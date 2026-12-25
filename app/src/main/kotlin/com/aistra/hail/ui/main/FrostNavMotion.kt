@@ -8,7 +8,11 @@ import kotlin.math.sqrt
 /** Motion tokens for route transitions, deliberately separate from touch-feedback springs. */
 internal object FrostNavMotion {
     const val ENTER_MS = 180L
-    const val EXIT_MS = 0L
+    // Fragment 1.8.9 predictive Back seeks each AnimatorSet into its
+    // interior. A zero-duration no-op is incorrectly sought to 1ms and crashes.
+    // 2ms is safely seekable and still below one 120Hz frame with no visual motion.
+    const val SAFE_SEEK_DURATION_MS = 2L
+    const val EXIT_MS = SAFE_SEEK_DURATION_MS
     const val DISTANCE_DP = 6f
     const val ENTRY_OPACITY = 1f
     const val DRAG_DP = 20f

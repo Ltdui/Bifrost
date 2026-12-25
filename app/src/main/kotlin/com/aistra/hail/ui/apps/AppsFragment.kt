@@ -2,6 +2,15 @@ package com.aistra.hail.ui.apps
 
 import com.aistra.hail.ui.main.addFrostTopScrollFade
 import android.os.Bundle
+import android.os.Build
+import android.os.Process
+import android.app.AppOpsManager
+import android.app.Activity
+import android.net.VpnService
+import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.Job
+import com.aistra.hail.ui.main.VpnConsentUi
+import com.aistra.hail.ui.main.showVpnSetup
 import android.provider.Settings
 import android.view.*
 import android.content.pm.ApplicationInfo
@@ -51,9 +60,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.FileInputStream
 
-class AppsFragment : MainFragment() {
+open class AppsFragment : MainFragment() {
+    internal open val feature: UnifiedFeature = UnifiedFeature.Freeze
 
-    private val model: AppsViewModel by viewModels()
+    private val model: AppsViewModel by viewModels {
+        object : androidx.lifecycle.ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
+                check(modelClass == AppsViewModel::class.java)
+                return AppsViewModel(requireActivity().application, feature) as T
+            }
+        }
+    }
 
     private var _binding: FragmentAppsBinding? = null
     private val binding get() = _binding!!
@@ -64,14 +82,19 @@ class AppsFragment : MainFragment() {
     private val pendingLock = mutableStateOf<LockRequest?>(null)
     private var editorEpoch = 0
     private var busy = false
+    private var firewallPowerBusy = false
+    private var vpnConsentUi = VpnConsentUi.Checking
+    private var vpnConsentCheck: Job? = null
+    private var lastVpnObservation: Pair<FirewallMode, Boolean>? = null
     private var activeDialog: androidx.appcompat.app.AlertDialog? = null
     private val lockRepo get() = (requireActivity().application as AppLockApplication).appLockRepository
 
-    private fun canEdit() = isResumed && _binding != null && !busy && pendingLock.value == null
+    private fun canEdit() = isResumed && _binding != null && !busy && !firewallPowerBusy && pendingLock.value == null
 
     private fun runOperation(packages: Set<String>, feature: UnifiedFeature, action: suspend () -> Unit) {
         if (!canEdit() || packages.isEmpty()) return
         busy = true
+        updateHeader()
         appsAdapter.busyPackages(packages, feature)
         viewLifecycleOwner.lifecycleScope.launch {
             try { action() }
@@ -79,11 +102,84 @@ class AppsFragment : MainFragment() {
             catch (e: Exception) { if (isAdded) HUI.showToast(R.string.operation_failed, e.localizedMessage ?: "Unknown") }
             finally {
                 busy = false
-                if (_binding != null) appsAdapter.busyPackages(emptySet())
+                if (_binding != null) { appsAdapter.busyPackages(emptySet()); updateHeader() }
                 model.refreshRules()
                 model.updateDisplayAppList(refreshMetadata = false)
             }
         }
+    }
+
+    /** Master setting: reflect saved policy, not an optimistic enforcement claim. */
+    private fun writeFirewallPreferences(enabled: Boolean? = null, fallback: Boolean? = null) {
+        if (feature != UnifiedFeature.Network || !canEdit() || model.ruleStatus.value?.loaded != true) return
+        val ctx = requireContext().applicationContext
+        firewallPowerBusy = true
+        updateHeader()
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val saved = withContext(Dispatchers.IO) {
+                    val current = FirewallPrefs.policy(ctx)
+                    if ((enabled == null || enabled == current.enabled) &&
+                        (fallback == null || fallback == current.fallback)) true
+                    else FirewallPrefs.setPreferences(ctx, enabled, fallback)
+                }
+                if (!saved && isAdded) HUI.showToast(R.string.hail_fw_write_error)
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { if (isAdded) HUI.showToast(R.string.hail_fw_write_error) }
+            finally {
+                firewallPowerBusy = false
+                model.refreshRules()
+                if (_binding != null) updateHeader()
+            }
+        }
+    }
+
+    // v84 read-only presentation hint for this app's own VPN consent. Never
+    // invoke VpnService.prepare just to decide whether a menu item is visible.
+    @Suppress("DEPRECATION")
+    private fun refreshVpnConsent() {
+        if (feature != UnifiedFeature.Network) return
+        val owner = context?.applicationContext ?: return
+        vpnConsentCheck?.cancel()
+        vpnConsentCheck = lifecycleScope.launch {
+            vpnConsentUi = withContext(Dispatchers.IO) {
+                runCatching {
+                    val ops = requireNotNull(owner.getSystemService(AppOpsManager::class.java))
+                    val operation = "android:activate_vpn"
+                    val mode = if (Build.VERSION.SDK_INT >= 29)
+                        ops.unsafeCheckOpNoThrow(operation, Process.myUid(), owner.packageName)
+                    else ops.checkOpNoThrow(operation, Process.myUid(), owner.packageName)
+                    if (mode == AppOpsManager.MODE_ALLOWED) VpnConsentUi.Granted
+                    else VpnConsentUi.Needed
+                }.getOrDefault(VpnConsentUi.Unknown)
+            }
+        }
+    }
+
+    private val firewallVpnConsent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (feature != UnifiedFeature.Network) return@registerForActivityResult
+        val ctx = context?.applicationContext ?: return@registerForActivityResult
+        if (result.resultCode == Activity.RESULT_OK) {
+            vpnConsentUi = VpnConsentUi.Granted
+            lifecycleScope.launch(Dispatchers.IO) {
+                if (FirewallPrefs.policy(ctx).enabled) FirewallPrefs.request(ctx)
+            }
+        }
+        refreshVpnConsent()
+    }
+
+    private fun authorizeFirewallVpn() {
+        if (feature != UnifiedFeature.Network || !canEdit()) return
+        val ctx = context ?: return
+        val intent = VpnService.prepare(ctx)
+        if (intent == null) {
+            vpnConsentUi = VpnConsentUi.Granted
+            val owner = ctx.applicationContext
+            lifecycleScope.launch(Dispatchers.IO) {
+                if (FirewallPrefs.policy(owner).enabled) FirewallPrefs.request(owner)
+            }
+            refreshVpnConsent()
+        } else firewallVpnConsent.launch(intent)
     }
 
     private fun result(confirmed: Int, failed: Int) {
@@ -175,8 +271,8 @@ class AppsFragment : MainFragment() {
     }
 
     internal fun consumeDashboardFilter() {
-        val filter = activity.consumeAppsFilter() ?: return
-        model.featureFilter = filter
+        val filter = activity.consumeAppsFilter(feature.destination) ?: return
+        model.featureFilter = sectionFilter(feature, filter)
         model.internetOnly = false
         model.searchExpanded = false
         model.searchText = ""
@@ -185,10 +281,13 @@ class AppsFragment : MainFragment() {
         model.batchPackages.clear()
         if (_binding != null && ::appsAdapter.isInitialized) appsAdapter.selection(model.mode, model.batchPackages)
         // Dashboard shortcuts show matching entries from both app kinds.
-        HailData.changeAppsFilter(HailData.FILTER_USER_APPS, true)
-        HailData.changeAppsFilter(HailData.FILTER_SYSTEM_APPS, true)
-        HailData.changeAppsFilter(HailData.FILTER_FROZEN_APPS, filter != FreezeState.Active)
-        HailData.changeAppsFilter(HailData.FILTER_UNFROZEN_APPS, filter != FreezeState.Frozen)
+        model.kind = FreezeKind.All
+        if (feature == UnifiedFeature.Freeze) {
+            HailData.changeAppsFilter(HailData.FILTER_USER_APPS, true)
+            HailData.changeAppsFilter(HailData.FILTER_SYSTEM_APPS, true)
+            HailData.changeAppsFilter(HailData.FILTER_FROZEN_APPS, filter != FreezeState.Active)
+            HailData.changeAppsFilter(HailData.FILTER_UNFROZEN_APPS, filter != FreezeState.Frozen)
+        }
         if (_binding != null) {
             updateHeader()
             model.updateDisplayAppList(refreshMetadata = false)
@@ -229,6 +328,7 @@ class AppsFragment : MainFragment() {
     ): View {
         _binding = FragmentAppsBinding.inflate(inflater, container, false)
         savedInstanceState?.let { saved ->
+            model.kind = saved.getString("sectionKind")?.let { runCatching { FreezeKind.valueOf(it) }.getOrNull() } ?: model.kind
             model.featureFilter = saved.getString("unifiedFeature")?.let {
                 runCatching { FreezeState.valueOf(it) }.getOrNull()
             } ?: FreezeState.All
@@ -242,13 +342,20 @@ class AppsFragment : MainFragment() {
             model.batchPackages.clear()
             model.batchPackages.addAll(saved.getStringArrayList("frostAppsBatch").orEmpty())
         }
+        model.featureFilter = sectionFilter(feature, model.featureFilter)
+        if (feature != UnifiedFeature.Freeze && model.mode == FrostAppsMode.HomeList) model.mode = FrostAppsMode.Browse
         appsAdapter = AppsAdapter(
+            feature = feature,
             onFreeze = { row -> if (canEdit()) freeze(setOf(row.info.packageName), !row.frozen) },
             onLock = { row -> lock(setOf(row.info.packageName), !row.locked) },
             onNetwork = { row -> if (canEdit()) network(setOf(row.info.packageName), ALL_NETWORK_RULES, row.networkMask != ALL_NETWORK_RULES) },
             onNetworkDetails = ::networkDetails,
-            onBrowse = { info ->
-                activity.openFrostPanel(R.id.nav_app_details, bundleOf("packageName" to info.packageName))
+            onBrowse = { row ->
+                when (feature) {
+                    UnifiedFeature.Freeze -> activity.openSuiteApp(row.info.packageName)
+                    UnifiedFeature.Lock -> if (row.lockEligible) lock(setOf(row.info.packageName), !row.locked)
+                    UnifiedFeature.Network -> if (row.networkEligible) networkDetails(row)
+                }
             },
             onHomeCheck = { pkg, checked ->
                 if (checked && !HailData.isChecked(pkg)) HailData.addCheckedApp(pkg)
@@ -273,7 +380,7 @@ class AppsFragment : MainFragment() {
             addFrostTopScrollFade()
             setPadding(paddingLeft, paddingTop, paddingRight, paddingBottom + activity.frostScrollClearance())
             applyDefaultInsetter { paddingRelative(isRtl, bottom = true) }
-            registerForContextMenu(this)
+            if (feature == UnifiedFeature.Freeze) registerForContextMenu(this)
         }
         binding.freezeAppBar.apply {
             background = null
@@ -281,6 +388,7 @@ class AppsFragment : MainFragment() {
             elevation = 0f
             statusBarForeground = null
         }
+        updateHeader()
         binding.appsHeader.apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
@@ -298,7 +406,7 @@ class AppsFragment : MainFragment() {
                             onSelectShown = ::toggleShownSelection,
                             onBatch = ::openBatch,
                             onInternetOnly = { model.internetOnly = !model.internetOnly; updateHeader(); updateDisplayAppList() },
-                            onSettings = activity::openSettingsTab,
+                            onFirewallPower = { writeFirewallPreferences(enabled = it) },
 
                         )
                     }
@@ -315,7 +423,16 @@ class AppsFragment : MainFragment() {
                 }
             }
         }
-        model.ruleStatus.observe(viewLifecycleOwner) { updateHeader() }
+        model.ruleStatus.observe(viewLifecycleOwner) { status ->
+            updateHeader()
+            if (feature == UnifiedFeature.Network && status.loaded) {
+                val observation = status.firewallMode to status.firewallFallback
+                if (observation != lastVpnObservation) {
+                    lastVpnObservation = observation
+                    refreshVpnConsent()
+                }
+            }
+        }
         binding.appsEmpty.apply {
             isVisible = model.result.value == null
             setText(R.string.unified_loading)
@@ -336,6 +453,7 @@ class AppsFragment : MainFragment() {
             updateHeader(it)
         }
         consumeDashboardFilter()
+        model.activateScreen()
         model.updateDisplayAppList(refreshMetadata = false)
         model.result.value?.let { warm ->
             appsAdapter.submitList(warm.rows)
@@ -352,10 +470,12 @@ class AppsFragment : MainFragment() {
     @android.annotation.SuppressLint("NotifyDataSetChanged")
     override fun onResume() {
         super.onResume()
+        model.activateScreen()
         consumeDashboardFilter()
         model.refreshRules()
         model.retryLockBackendIfNeeded()
-        // Same startup recovery formerly performed by the Firewall tab.
+        refreshVpnConsent()
+        // Keep v82 startup recovery for every Apps section; the mode check avoids duplicate starts.
         val ctx = requireContext().applicationContext
         viewLifecycleOwner.lifecycleScope.launch {
             val shouldStart = withContext(Dispatchers.IO) { FirewallPrefs.policy(ctx).enabled && FirewallPrefs.mode.value == FirewallMode.OFF }
@@ -397,7 +517,7 @@ class AppsFragment : MainFragment() {
     }
 
     private fun openBatch(feature: UnifiedFeature) {
-        if (!canEdit() || model.mode != FrostAppsMode.Batch || model.batchPackages.isEmpty()) return
+        if (feature != this.feature || !canEdit() || model.mode != FrostAppsMode.Batch || model.batchPackages.isEmpty()) return
         val packages = model.batchPackages.toSet()
         val options = batchFeatureActions(feature)
         val title = when (feature) {
@@ -464,18 +584,23 @@ class AppsFragment : MainFragment() {
         val system = kind != FreezeKind.User
         val user = kind != FreezeKind.System
         fun update() {
+            model.kind = kind
             if (kind == FreezeKind.All) {
                 model.featureFilter = FreezeState.All
                 model.internetOnly = false
-                HailData.changeAppsFilter(HailData.FILTER_FROZEN_APPS, true)
-                HailData.changeAppsFilter(HailData.FILTER_UNFROZEN_APPS, true)
             }
-            HailData.changeAppsFilter(HailData.FILTER_USER_APPS, user)
-            HailData.changeAppsFilter(HailData.FILTER_SYSTEM_APPS, system)
+            if (feature == UnifiedFeature.Freeze) {
+                if (kind == FreezeKind.All) {
+                    HailData.changeAppsFilter(HailData.FILTER_FROZEN_APPS, true)
+                    HailData.changeAppsFilter(HailData.FILTER_UNFROZEN_APPS, true)
+                }
+                HailData.changeAppsFilter(HailData.FILTER_USER_APPS, user)
+                HailData.changeAppsFilter(HailData.FILTER_SYSTEM_APPS, system)
+            }
             updateHeader()
             updateDisplayAppList()
         }
-        if (system && !HailData.filterSystemApps) {
+        if (feature == UnifiedFeature.Freeze && system && model.kind == FreezeKind.User) {
             SpringDialogBuilder(activity).setMessage(R.string.freeze_system_app)
                 .setPositiveButton(R.string.action_continue) { _, _ -> update() }
                 .setNegativeButton(android.R.string.cancel, null).show()
@@ -485,9 +610,11 @@ class AppsFragment : MainFragment() {
     private fun toggleStateFilter(state: FreezeState) {
         val current = header.value.state
         val updated = if (state == current) FreezeState.All else state
-        model.featureFilter = updated
-        HailData.changeAppsFilter(HailData.FILTER_FROZEN_APPS, updated != FreezeState.Active)
-        HailData.changeAppsFilter(HailData.FILTER_UNFROZEN_APPS, updated != FreezeState.Frozen)
+        model.featureFilter = sectionFilter(feature, updated)
+        if (feature == UnifiedFeature.Freeze) {
+            HailData.changeAppsFilter(HailData.FILTER_FROZEN_APPS, updated != FreezeState.Active)
+            HailData.changeAppsFilter(HailData.FILTER_UNFROZEN_APPS, updated != FreezeState.Frozen)
+        }
         updateHeader()
         updateDisplayAppList()
     }
@@ -511,12 +638,9 @@ class AppsFragment : MainFragment() {
             query = model.searchText,
             searchOpen = model.searchExpanded,
             mode = model.mode,
-            kind = when {
-                HailData.filterSystemApps && HailData.filterUserApps -> FreezeKind.All
-                HailData.filterSystemApps -> FreezeKind.System
-                else -> FreezeKind.User
-            },
-            state = if (model.featureFilter in setOf(FreezeState.Locked, FreezeState.Unlocked, FreezeState.NetworkBlocked, FreezeState.NetworkAllowed)) model.featureFilter else when {
+            feature = feature,
+            kind = model.kind,
+            state = if (feature != UnifiedFeature.Freeze) model.featureFilter else when {
                 frozen && active -> FreezeState.All
                 frozen -> FreezeState.Frozen
                 active -> FreezeState.Active
@@ -526,9 +650,19 @@ class AppsFragment : MainFragment() {
             selectionEnabled = model.hasApps.value == true,
             hasShown = shown.isNotEmpty(),
             shownSelected = shown.isNotEmpty() && shown.all { it.info.packageName in model.batchPackages },
-            firewallLabel = model.ruleStatus.value?.firewallMode?.label ?: R.string.hail_fw_off,
-            lockConfigured = model.ruleStatus.value?.configured == true,
-            lockReady = model.ruleStatus.value?.protectionReady == true,
+            firewallEnabled = model.ruleStatus.value?.firewallEnabled == true,
+            firewallPowerReady = feature == UnifiedFeature.Network && model.ruleStatus.value?.loaded == true &&
+                !busy && !firewallPowerBusy,
+            warningLabel = model.ruleStatus.value?.takeIf { it.loaded }?.let { status ->
+                when (feature) {
+                    UnifiedFeature.Freeze -> null
+                    UnifiedFeature.Network -> status.firewallMode.label.takeIf {
+                        com.aistra.hail.ui.main.showFirewallStatus(status.firewallMode, status.firewallEnabled, onList = false)
+                    }
+                    UnifiedFeature.Lock -> if (status.protectionReady) null else
+                        if (status.configured) R.string.unified_lock_paused else R.string.unified_lock_setup
+                }
+            },
             internetOnly = model.internetOnly,
 
         )
@@ -538,16 +672,41 @@ class AppsFragment : MainFragment() {
         PopupMenu(activity, anchor, Gravity.END).apply {
             menuInflater.inflate(R.menu.menu_apps, menu)
             prepareFilters(menu)
-            menu.add(0, MENU_HOME_LIST, 100, R.string.frost_apps_manage_home)
+            if (feature == UnifiedFeature.Freeze) menu.add(0, MENU_HOME_LIST, 100, R.string.frost_apps_manage_home)
+            if (feature != UnifiedFeature.Freeze) {
+                menu.findItem(R.id.filter_frozen_apps).isVisible = false
+                menu.findItem(R.id.filter_unfrozen_apps).isVisible = false
+            }
             menu.add(0, MENU_BATCH, 101, R.string.frost_apps_start_batch)
-            if (model.mode == FrostAppsMode.Batch) {
+            if (feature == UnifiedFeature.Freeze && model.mode == FrostAppsMode.Batch) {
                 menu.add(0, MENU_BATCH_MORE, 102, R.string.unified_more).isEnabled = model.batchPackages.isNotEmpty()
+            }
+            if (feature == UnifiedFeature.Network) {
+                val status = model.ruleStatus.value
+                if (status?.loaded == true) {
+                    menu.add(0, MENU_VPN_FALLBACK, 103, R.string.hail_fw_fallback).apply {
+                        isCheckable = true
+                        isChecked = status.firewallFallback
+                        isEnabled = canEdit()
+                    }
+                    if (showVpnSetup(status.firewallFallback, vpnConsentUi, status.firewallMode))
+                        menu.add(0, MENU_VPN_SETUP, 104, R.string.hail_fw_vpn_permission).isEnabled = canEdit()
+                }
+                menu.add(0, MENU_FW_INFO, 105, R.string.hail_fw_title)
             }
             setOnMenuItemClickListener { item ->
                 when (item.itemId) {
                     MENU_HOME_LIST -> { setMode(FrostAppsMode.HomeList); true }
                     MENU_BATCH -> { setMode(FrostAppsMode.Batch); true }
                     MENU_BATCH_MORE -> { openMoreBatch(); true }
+                    MENU_VPN_FALLBACK -> { writeFirewallPreferences(fallback = !item.isChecked); true }
+                    MENU_VPN_SETUP -> { authorizeFirewallVpn(); true }
+                    MENU_FW_INFO -> {
+                        activeDialog = SpringDialogBuilder(activity).setTitle(R.string.hail_fw_title)
+                            .setMessage(getString(R.string.hail_fw_scope) + "\n\n" + getString(R.string.hail_fw_reboot))
+                            .setPositiveButton(android.R.string.ok, null).show()
+                        true
+                    }
                     else -> onLocalMenuSelected(item)
                 }
             }
@@ -611,7 +770,7 @@ class AppsFragment : MainFragment() {
                 }
             }
 
-            HailData.workingMode == HailData.MODE_DEFAULT -> AppManager.uninstallApp(pkg)
+            HailData.workingMode == HailData.MODE_DEFAULT -> viewLifecycleOwner.lifecycleScope.launch { AppManager.uninstallApp(pkg) }
             else -> showUninstallDialog(name, pkg)
         }
     }
@@ -619,7 +778,7 @@ class AppsFragment : MainFragment() {
     private fun showUninstallDialog(name: CharSequence, pkg: String) {
         SpringDialogBuilder(activity).setTitle(name).setMessage(R.string.msg_uninstall)
             .setPositiveButton(android.R.string.ok) { _, _ ->
-                if (AppManager.uninstallApp(pkg)) updateAppList()
+                viewLifecycleOwner.lifecycleScope.launch { if (AppManager.uninstallApp(pkg)) updateAppList() }
             }.setNegativeButton(android.R.string.cancel, null).show()
     }
 
@@ -673,6 +832,7 @@ class AppsFragment : MainFragment() {
     private fun updateDisplayAppList() = model.updateDisplayAppList()
 
     override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("sectionKind", model.kind.name)
         outState.putString("unifiedFeature", model.featureFilter.name)
         outState.putBoolean("unifiedInternetOnly", model.internetOnly)
         outState.putString("frostAppsQuery", model.searchText)
@@ -684,6 +844,7 @@ class AppsFragment : MainFragment() {
 
     override fun onPause() {
         editorEpoch++
+        model.deactivateScreen()
         pendingLock.value = null
         activeDialog?.dismiss()
         activeDialog = null
@@ -691,6 +852,8 @@ class AppsFragment : MainFragment() {
     }
 
     override fun onDestroyView() {
+        model.deactivateScreen()
+        vpnConsentCheck?.cancel()
         // Compatible view type; release callbacks and recycle into Activity-owned pool.
         binding.recyclerView.swapAdapter(null, true)
         contextApp = null
@@ -702,5 +865,18 @@ class AppsFragment : MainFragment() {
         const val MENU_HOME_LIST = 10_001
         const val MENU_BATCH = 10_002
         const val MENU_BATCH_MORE = 10_003
+        const val MENU_VPN_FALLBACK = 10_004
+        const val MENU_VPN_SETUP = 10_005
+        const val MENU_FW_INFO = 10_006
     }
+}
+
+
+// Distinct Fragment classes are intentional: NavController restores each tab's
+// own ViewModel and scroll/search/selection state, while sharing installed data.
+class FirewallSectionFragment : AppsFragment() {
+    internal override val feature = UnifiedFeature.Network
+}
+class LockSectionFragment : AppsFragment() {
+    internal override val feature = UnifiedFeature.Lock
 }

@@ -4,7 +4,6 @@ import dev.pranav.appintro.motion.SpringIconButton
 import dev.pranav.appintro.motion.SpringOutlinedButton
 import dev.pranav.appintro.motion.SpringSwitch
 import dev.pranav.appintro.motion.SpringTextButton
-import dev.pranav.appintro.motion.springToggleable
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
@@ -22,8 +21,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
-import com.aistra.hail.firewall.FirewallPrefs
-import com.aistra.hail.firewall.label
 import dev.pranav.applock.MainActivity as AppLockActivity
 import dev.pranav.applock.ui.components.AppLockCredentialDialog
 import com.aistra.hail.backup.BackupSchema
@@ -35,8 +32,6 @@ import com.aistra.hail.ui.main.frostTopScrollFade
 import com.aistra.hail.ui.main.frostFadeDistance
 import com.aistra.hail.ui.main.frostBottomContentSpace
 import android.content.Intent
-import android.net.VpnService
-import android.app.Activity
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.provider.Settings
@@ -59,6 +54,8 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -234,18 +231,6 @@ class SettingsFragment : MainFragment() {
     }
 
 
-    private val firewallVpnConsent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val context = context ?: return@registerForActivityResult
-        if (result.resultCode == Activity.RESULT_OK && FirewallPrefs.policy(context).enabled)
-            FirewallPrefs.request(context)
-    }
-
-    private fun authorizeFirewallVpn() {
-        val context = context ?: return
-        val intent = VpnService.prepare(context)
-        if (intent == null) FirewallPrefs.request(context) else firewallVpnConsent.launch(intent)
-    }
-
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         return ComposeView(requireContext()).apply {
             id = R.id.frost_settings_compose
@@ -401,7 +386,6 @@ class SettingsFragment : MainFragment() {
                         )
                     }
                 }
-                item(key = "firewall_group") { FirewallSettings() }
                 item(key = "app_lock_group") {
                     SettingsGroup(R.string.frost_app_lock, Icons.Outlined.Lock) {
                         SpringPreference(
@@ -589,67 +573,27 @@ class SettingsFragment : MainFragment() {
         LaunchedEffect(mode) {
             owner = !terminal && withContext(Dispatchers.IO) { runCatching { HPolicy.isDeviceOwnerActive }.getOrDefault(false) }
         }
-        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 16.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.title_settings), Modifier.weight(1f).semantics { heading() },
-                style = MaterialTheme.typography.headlineMedium.copy(fontSize = 32.sp,
-                    fontWeight = FontWeight.Black, fontFamily = FontFamily.SansSerif),
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (terminal) SpringIconButton(onClick = ::showTerminalDialog, modifier = Modifier.size(48.dp)) {
-                Icon(painterResource(R.drawable.ic_baseline_terminal), stringResource(R.string.action_terminal))
-            } else if (owner) SpringIconButton(onClick = {
-                if (HPolicy.isDeviceOwnerActive) activity.ownerRemoveDialog()
-            }, modifier = Modifier.size(48.dp)) {
-                Icon(painterResource(R.drawable.ic_outline_remove_owner), stringResource(R.string.title_remove_owner))
-            }
-            SpringIconButton(onClick = { HUI.openLink(HailData.URL_README) }, modifier = Modifier.size(48.dp)) {
-                Icon(painterResource(R.drawable.ic_outline_help), stringResource(R.string.action_help))
-            }
-        }
-    }
-
-    @Composable
-    private fun FirewallSettings() {
-        val context = LocalContext.current
-        var config by remember { mutableStateOf(FirewallPrefs.policy(context)) }
-        var failed by remember { mutableStateOf(false) }
-        val revision by FirewallPrefs.policyChanges.collectAsStateWithLifecycle()
-        val mode by FirewallPrefs.mode.collectAsStateWithLifecycle()
-        LaunchedEffect(revision) { config = FirewallPrefs.policy(context) }
-
-        fun write(enabled: Boolean? = null, fallback: Boolean? = null) {
-            failed = !FirewallPrefs.setPreferences(context, enabled, fallback)
-            config = FirewallPrefs.policy(context)
-        }
-
-        SettingsGroup(R.string.hail_fw_title, Icons.Outlined.Shield) {
-            FirewallSwitch(stringResource(R.string.suite_power_firewall), config.enabled) { write(enabled = it) }
-            Text(stringResource(if (failed) R.string.hail_fw_write_error else mode.label),
-                Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-            SettingsDivider()
-            FirewallSwitch(stringResource(R.string.hail_fw_fallback), config.fallback) { write(fallback = it) }
-            if (config.fallback) {
-                SpringTextButton(onClick = ::authorizeFirewallVpn,
-                    modifier = Modifier.padding(horizontal = 8.dp).heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.hail_fw_vpn_permission))
+        // The collapsing heading lives on the app canvas, not a Material Surface.
+        // Without a content-color provider, Compose defaults these labels/icons to black.
+        val headingColor = MaterialTheme.colorScheme.onBackground
+        CompositionLocalProvider(LocalContentColor provides headingColor) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 16.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.title_settings), Modifier.weight(1f).semantics { heading() },
+                    style = MaterialTheme.typography.headlineMedium.copy(fontSize = 32.sp,
+                        fontWeight = FontWeight.Black, fontFamily = FontFamily.SansSerif),
+                    color = headingColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (terminal) SpringIconButton(onClick = ::showTerminalDialog, modifier = Modifier.size(48.dp)) {
+                    Icon(painterResource(R.drawable.ic_baseline_terminal), stringResource(R.string.action_terminal), tint = headingColor)
+                } else if (owner) SpringIconButton(onClick = {
+                    if (HPolicy.isDeviceOwnerActive) activity.ownerRemoveDialog()
+                }, modifier = Modifier.size(48.dp)) {
+                    Icon(painterResource(R.drawable.ic_outline_remove_owner), stringResource(R.string.title_remove_owner), tint = headingColor)
+                }
+                SpringIconButton(onClick = { HUI.openLink(HailData.URL_README) }, modifier = Modifier.size(48.dp)) {
+                    Icon(painterResource(R.drawable.ic_outline_help), stringResource(R.string.action_help), tint = headingColor)
                 }
             }
-            Text(stringResource(R.string.hail_fw_scope), Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(stringResource(R.string.hail_fw_reboot), Modifier.padding(16.dp),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-
-    @Composable
-    private fun FirewallSwitch(label: String, checked: Boolean, change: (Boolean) -> Unit) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp)
-            .springToggleable(checked, role = Role.Switch, onValueChange = change).padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            SpringSwitch(checked, onCheckedChange = null)
         }
     }
 
@@ -894,7 +838,7 @@ class SettingsFragment : MainFragment() {
                         )!!,
                         HailApi.ACTION_FREEZE_ALL,
                         getString(R.string.action_freeze_all),
-                        Intent(HailApi.ACTION_FREEZE_ALL)
+                        HailApi.intent(HailApi.ACTION_FREEZE_ALL)
                     )
 
                     3 -> HShortcuts.addPinShortcut(
@@ -903,7 +847,7 @@ class SettingsFragment : MainFragment() {
                         )!!,
                         HailApi.ACTION_UNFREEZE_ALL,
                         getString(R.string.action_unfreeze_all),
-                        Intent(HailApi.ACTION_UNFREEZE_ALL)
+                        HailApi.intent(HailApi.ACTION_UNFREEZE_ALL)
                     )
 
                     4 -> HShortcuts.addPinShortcut(
@@ -912,13 +856,13 @@ class SettingsFragment : MainFragment() {
                         )!!,
                         HailApi.ACTION_FREEZE_NON_WHITELISTED,
                         getString(R.string.action_freeze_non_whitelisted),
-                        Intent(HailApi.ACTION_FREEZE_NON_WHITELISTED)
+                        HailApi.intent(HailApi.ACTION_FREEZE_NON_WHITELISTED)
                     )
 
                     5 -> HShortcuts.addPinShortcut(
                         AppCompatResources.getDrawable(
                             requireContext(), R.drawable.ic_outline_lock_shortcut
-                        )!!, HailApi.ACTION_LOCK, getString(R.string.action_lock), Intent(HailApi.ACTION_LOCK)
+                        )!!, HailApi.ACTION_LOCK, getString(R.string.action_lock), HailApi.intent(HailApi.ACTION_LOCK)
                     )
 
                     6 -> HShortcuts.addPinShortcut(
@@ -927,7 +871,7 @@ class SettingsFragment : MainFragment() {
                         )!!,
                         HailApi.ACTION_LOCK_FREEZE,
                         getString(R.string.action_lock_freeze),
-                        Intent(HailApi.ACTION_LOCK_FREEZE)
+                        HailApi.intent(HailApi.ACTION_LOCK_FREEZE)
                     )
                 }
             }.setNegativeButton(android.R.string.cancel, null).show()

@@ -7,7 +7,10 @@ import androidx.biometric.BiometricPrompt
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.ui.res.stringResource
+import dev.pranav.applock.R
+import dev.pranav.applock.ui.components.AppLockCredentialDialog
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
@@ -56,7 +59,9 @@ fun AppNavHost(
         }
 
         composable(Screen.SetPassword.route) {
-            SetPasswordScreen(navController, isFirstTimeSetup = true)
+            CredentialSetupGate(navController, application.appLockRepository) { firstTime ->
+                SetPasswordScreen(navController, isFirstTimeSetup = firstTime, alreadyVerified = !firstTime)
+            }
         }
 
         composable(Screen.ChangePassword.route) {
@@ -74,11 +79,15 @@ fun AppNavHost(
         }
 
         composable(Screen.SetPasswordPattern.route) {
-            PatternSetPasswordScreen(navController, isFirstTimeSetup = true)
+            CredentialSetupGate(navController, application.appLockRepository) { firstTime ->
+                PatternSetPasswordScreen(navController, isFirstTimeSetup = firstTime, alreadyVerified = !firstTime)
+            }
         }
 
         composable(Screen.SetPasswordAlphanumeric.route) {
-            AlphanumericSetPasswordScreen(navController, isFirstTimeSetup = true)
+            CredentialSetupGate(navController, application.appLockRepository) { firstTime ->
+                AlphanumericSetPasswordScreen(navController, isFirstTimeSetup = firstTime, alreadyVerified = !firstTime)
+            }
         }
 
         composable(Screen.Main.route) {
@@ -148,6 +157,30 @@ fun AppNavHost(
             AntiUninstallScreen(navController)
         }
     }
+}
+
+/** A destination name cannot grant setup authority. Authentication is in-memory per entry. */
+@Composable
+private fun CredentialSetupGate(navController: NavController,
+    repository: dev.pranav.applock.data.repository.AppLockRepository,
+    content: @Composable (Boolean) -> Unit
+) {
+    val firstTime = repository.getPassword() == null && repository.getPattern() == null
+    var verified by remember { mutableStateOf(false) }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) verified = false
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+    if (firstTime || verified) content(firstTime)
+    else if (owner.lifecycle.currentStateFlow.collectAsState().value
+        .isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) AppLockCredentialDialog(repository, stringResource(R.string.unlock_app_title, stringResource(R.string.this_app)),
+        "Verify the current App Lock credential before changing its method.",
+        onDismiss = { if (!navController.popBackStack()) (navController.context as? android.app.Activity)?.finish() },
+        onVerified = { verified = true })
 }
 
 fun NavController.finishPasswordSetup(isFirstTimeSetup: Boolean) {
