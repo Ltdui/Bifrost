@@ -1,0 +1,18 @@
+<resources>
+    <string name="backup_title">Backup &amp; restore</string>
+    <string name="backup_export">Create backup</string>
+    <string name="backup_export_summary">Save Freeze, Firewall, App Lock and appearance settings to a file. PINs and passwords are never exported. Keep the file private; it contains app lists.</string>
+    <string name="backup_restore">Restore backup</string>
+    <string name="backup_restore_summary">Import a Byfrost settings file. Review and confirm before replacing settings.</string>
+    <string name="backup_verify">Verify your current App Lock credential before continuing.</string>
+    <string name="backup_saved">Settings backup saved.</string>
+    <string name="backup_failed">Could not save settings backup.</string>
+    <string name="restore_invalid">Invalid, damaged or unsupported Byfrost backup. Nothing was changed.</string>
+    <string name="restore_preview">Managed apps: %1$d\nFirewall rules: %2$d\nApp Lock rules: %3$d</string>
+    <string name="restore_confirm">Replace existing settings and saved rules? Current PIN, password, pattern, device permissions, and actual frozen state are not replaced. This file contains your app lists; keep it private.</string>
+    <string name="restore_setup_first">Set up App Lock with a new credential first, then select this backup again. No settings have been changed.</string>
+    <string name="restore_setup_button">Set up App Lock</string>
+    <string name="restore_saved">Settings restored. %1$d ineligible or unavailable App Lock rules skipped.</string>
+    <string name="restore_permissions">Review working mode, system permissions and service status in Settings.</string>
+    <string name="restore_failed">Restore failed. Previous settings recovery was attempted. Check settings before continuing.</string>
+</resources>

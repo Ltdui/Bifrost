@@ -1,0 +1,33 @@
+<resources>
+    <string name="frost_apps_subtitle">Manage installed apps</string>
+    <string name="frost_apps_all">All</string>
+    <string name="frost_apps_frozen">Frozen</string>
+    <string name="frost_apps_active">Active</string>
+    <string name="frost_apps_counted_filter">%1$s (%2$d)</string>
+    <string name="frost_apps_empty">No apps match this view</string>
+    <string name="frost_apps_uninstalled">Uninstalled</string>
+    <string name="frost_apps_manage_home">Manage Home list</string>
+    <string name="frost_apps_home_check">Show %1$s on Home</string>
+    <string name="frost_apps_batch_check">Select %1$s for batch actions</string>
+    <string name="frost_apps_start_batch">Select for batch actions</string>
+    <string name="frost_apps_batch">Batch actions</string>
+    <plurals name="frost_apps_selected_count">
+        <item quantity="one">%1$d app selected</item>
+        <item quantity="other">%1$d apps selected</item>
+    </plurals>
+    <style name="Widget.Hail.FrostApps.Filter" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:minWidth">48dp</item>
+        <item name="android:checkable">true</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textAppearance">@style/TextAppearance.Material3.LabelLarge</item>
+        <item name="android:paddingStart">11dp</item>
+        <item name="android:paddingEnd">11dp</item>
+        <item name="android:insetTop">7dp</item>
+        <item name="android:insetBottom">7dp</item>
+        <item name="cornerRadius">30dp</item>
+        <item name="strokeWidth">1dp</item>
+    </style>
+</resources>

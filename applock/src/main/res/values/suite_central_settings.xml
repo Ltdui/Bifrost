@@ -1,0 +1,9 @@
+<resources>
+    <string name="suite_settings_title">App Lock settings</string>
+    <string name="suite_enable_protection">Enable App Lock</string>
+    <string name="suite_enable_protection_summary">Use the lock rules you set for individual apps.</string>
+    <string name="suite_trigger_exclusions">Trigger exclusions</string>
+    <string name="suite_trigger_exclusions_summary">Manage which apps should not trigger App Lock.</string>
+    <string name="suite_anti_uninstall_apps">Anti-uninstall apps</string>
+    <string name="suite_anti_uninstall_apps_summary">Choose which apps use the existing anti-uninstall protection.</string>
+</resources>

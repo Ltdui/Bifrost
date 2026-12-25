@@ -1,0 +1,44 @@
+# Stable 73 modified files (relative to Stable 72)
+
+- Added: `BYFROST-73-RENDERING.md`
+- Added: `V73-MODIFIED-FILES.md`
+- Modified: `app/build.gradle.kts`
+- Modified: `app/src/main/AndroidManifest.xml`
+- Modified: `app/src/main/kotlin/com/aistra/hail/firewall/FirewallFragment.kt`
+- Modified: `app/src/main/kotlin/com/aistra/hail/ui/apps/AppsAdapter.kt`
+- Modified: `app/src/main/kotlin/com/aistra/hail/ui/apps/AppsFragment.kt`
+- Modified: `app/src/main/kotlin/com/aistra/hail/ui/apps/AppsViewModel.kt`
+- Modified: `app/src/main/kotlin/com/aistra/hail/ui/home/PagerFragment.kt`
+- Modified: `app/src/main/kotlin/com/aistra/hail/ui/lock/AppLockFragment.kt`
+- Modified: `app/src/main/kotlin/com/aistra/hail/ui/main/FrostCapsuleMotion.kt`
+- Added: `app/src/main/kotlin/com/aistra/hail/ui/main/FrostFrameDiagnostics.kt`
+- Modified: `app/src/main/kotlin/com/aistra/hail/ui/main/FrostMotionFragment.kt`
+- Modified: `app/src/main/kotlin/com/aistra/hail/ui/main/FrostNavMotion.kt`
+- Modified: `app/src/main/kotlin/com/aistra/hail/ui/main/FrostProjection.kt`
+- Modified: `app/src/main/kotlin/com/aistra/hail/ui/main/MainActivity.kt`
+- Modified: `app/src/main/kotlin/com/aistra/hail/utils/AppIconCache.kt`
+- Modified: `app/src/main/kotlin/com/aistra/hail/utils/InstalledAppsRepository.kt`
+- Modified: `app/src/main/kotlin/com/aistra/hail/utils/ProjectionCache.kt`
+- Modified: `app/src/main/profiles/baseline-prof.txt`
+- Modified: `app/src/main/res/animator/frost_enter_left.xml`
+- Modified: `app/src/main/res/animator/frost_enter_right.xml`
+- Modified: `app/src/main/res/layout/item_apps.xml`
+- Added: `app/src/main/res/layout/item_apps_check.xml`
+- Modified: `settings.gradle.kts`
+- Added: `verification/DEVICE-PERFORMANCE.md`
+- Modified: `verification/FrostNavMotionTest.kt`
+- Modified: `verification/ProjectionCacheTest.kt`
+- Modified: `verification/RouteHandoffTest.kt`
+- Added: `verification/check_freeze_row_reuse.py`
+- Modified: `verification/check_ready_projection.py`
+- Added: `verification/check_render_handoff.py`
+- Added: `verification/macrobenchmark/build.gradle.kts`
+- Added: `verification/macrobenchmark/src/main/AndroidManifest.xml`
+- Added: `verification/macrobenchmark/src/main/kotlin/com/aistra/hail/benchmark/NavigationBenchmark.kt`
+- Added: `verification/perfetto_layout.sql`
+- Added: `verification/perfetto_navigation.sql`
+- Added: `verification/perfetto_rv.sql`
+- Added: `verification/perfetto_summary.sql`
+- Added: `verification/summarize_framestats.py`
+
+No signing key, password, local build products, raw device trace, or Gradle cache included.

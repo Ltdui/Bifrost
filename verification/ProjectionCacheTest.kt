@@ -1,0 +1,28 @@
+package com.aistra.hail.utils
+
+fun main() {
+    val c = ProjectionCache<Int, List<Int>>(2)
+    check(c.get(1) == null)
+    c.put(1, listOf(1))
+    c.put(2, emptyList())
+    check(c.get(1) == listOf(1))
+    c.put(3, listOf(3))
+    check(c.get(2) == null)
+    check(c.get(1) == listOf(1))
+    check(c.get(3) == listOf(3))
+    c.put(3, emptyList())
+    check(c.get(3) == emptyList<Int>())
+    check(c.get(99) == null)
+    check(c.mostRecentMatching { it == 1 } == (1 to listOf(1)))
+    check(c.mostRecentMatching { it > 9 } == null)
+    check(c.mostRecentMatching { it > 0 } == (3 to emptyList<Int>()))
+    data class Key(val generation: Int, val query: String, val policy: Set<String>)
+    val old = Key(1, "abc", setOf("one"))
+    val current = old.copy(generation = 2)
+    val cache = ProjectionCache<Key, List<String>>(3)
+    cache.put(old, listOf("one"))
+    check(cache.get(current) == null)
+    check(cache.mostRecentMatching { it.copy(generation = current.generation) == current } == (old to listOf("one")))
+    check(cache.mostRecentMatching { it.copy(generation = current.generation) == current.copy(policy = emptySet()) } == null)
+    println("13 bounded projection LRU, empty-result and generation fallback assertions passed")
+}

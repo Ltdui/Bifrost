@@ -1,0 +1,41 @@
+<resources>
+    <style name="Theme.Hail.Glass" parent="Theme.Hail">
+        <item name="colorPrimary">@color/bf_glass_primary</item>
+        <item name="colorOnPrimary">@color/bf_glass_on_primary</item>
+        <item name="colorPrimaryContainer">@color/bf_glass_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/bf_glass_on_primary_container</item>
+        <item name="colorSecondary">@color/bf_glass_secondary</item>
+        <item name="colorOnSecondary">@color/bf_glass_on_secondary</item>
+        <item name="colorSecondaryContainer">@color/bf_glass_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/bf_glass_on_secondary_container</item>
+        <item name="colorTertiary">@color/bf_glass_tertiary</item>
+        <item name="colorOnTertiary">@color/bf_glass_on_tertiary</item>
+        <item name="colorTertiaryContainer">@color/bf_glass_tertiary_container</item>
+        <item name="colorOnTertiaryContainer">@color/bf_glass_on_tertiary_container</item>
+    </style>
+    <style name="ThemeOverlay.Hail.GlassSurfaces" parent="">
+        <item name="android:colorBackground">@color/bf_glass_top</item>
+        <item name="colorOnBackground">@color/bf_glass_text</item>
+        <item name="colorSurface">@color/bf_glass_surface</item>
+        <item name="colorOnSurface">@color/bf_glass_text</item>
+        <item name="colorSurfaceVariant">@color/bf_glass_raised</item>
+        <item name="colorOnSurfaceVariant">@color/bf_glass_muted</item>
+        <item name="colorOutline">@color/bf_glass_outline</item>
+        <item name="colorOutlineVariant">@color/bf_glass_border</item>
+        <item name="colorSurfaceDim">@color/bf_glass_surface</item>
+        <item name="colorSurfaceBright">@color/bf_glass_bright</item>
+        <item name="colorSurfaceContainerLowest">@color/bf_glass_top</item>
+        <item name="colorSurfaceContainerLow">@color/bf_glass_surface</item>
+        <item name="colorSurfaceContainer">@color/bf_glass_surface</item>
+        <item name="colorSurfaceContainerHigh">@color/bf_glass_raised</item>
+        <item name="colorSurfaceContainerHighest">@color/bf_glass_bright</item>
+    </style>
+    <string name="bifrost_style_title">Visual style</string>
+    <string name="bifrost_style_material">Material</string>
+    <string name="bifrost_style_glass">Frosted Glass</string>
+    <string name="bifrost_glass_wallpaper_summary">Keep graphite backgrounds and match buttons, selections and the App Lock keypad to your system palette.</string>
+    <string-array name="bifrost_style_entries">
+        <item>@string/bifrost_style_material</item>
+        <item>@string/bifrost_style_glass</item>
+    </string-array>
+</resources>

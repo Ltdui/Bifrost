@@ -1,0 +1,28 @@
+<resources>
+    <color name="bf_glass_top">#F1F2F1</color>
+    <color name="bf_glass_mid">#E5E7E8</color>
+    <color name="bf_glass_bottom">#EEF0F1</color>
+    <color name="bf_glass_surface">#F5F5F4</color>
+    <color name="bf_glass_raised">#ECEDEC</color>
+    <color name="bf_glass_bright">#FAFAF9</color>
+    <color name="bf_glass_text">#25272A</color>
+    <color name="bf_glass_muted">#505459</color>
+    <color name="bf_glass_primary">#385B97</color>
+    <color name="bf_glass_on_primary">#FFFFFF</color>
+    <color name="bf_glass_primary_container">#D7E8FF</color>
+    <color name="bf_glass_on_primary_container">#142D4C</color>
+    <color name="bf_glass_secondary_container">#CDE6CB</color>
+    <color name="bf_glass_on_secondary_container">#172E1C</color>
+    <color name="bf_glass_tertiary_container">#F0DBFF</color>
+    <color name="bf_glass_on_tertiary_container">#241532</color>
+    <color name="bf_glass_outline">#777D82</color>
+    <color name="bf_glass_border">#B5FFFFFF</color>
+    <color name="bf_glass_card_start">#C8FFFFFF</color>
+    <color name="bf_glass_card_end">#B6E5E7E9</color>
+    <color name="bf_glass_nav_start">#EDF9FAFA</color>
+    <color name="bf_glass_nav_end">#E5E2E5E7</color>
+    <color name="bf_glass_secondary">#526070</color>
+    <color name="bf_glass_on_secondary">#FFFFFF</color>
+    <color name="bf_glass_tertiary">#695779</color>
+    <color name="bf_glass_on_tertiary">#FFFFFF</color>
+</resources>

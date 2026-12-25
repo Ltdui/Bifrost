@@ -1,0 +1,30 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Broad energy column. All painted bounds fit inside the adaptive safe circle. -->
+    <path android:pathData="M54,25 C56,25 57,27 58,30 L70,65 Q73,74 64,76 H44 Q35,74 38,65 L50,30 Q52,25 54,25Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="38" android:startY="60" android:endX="69" android:endY="60">
+                <item android:offset="0" android:color="#BA805FFC" />
+                <item android:offset="0.27" android:color="#EA8EADFF" />
+                <item android:offset="0.51" android:color="#AD93F8F1" />
+                <item android:offset="0.75" android:color="#EFFFF1A5" />
+                <item android:offset="1" android:color="#EFFB80A8" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M54,29 Q55,29 56,33 L62,64 Q63,69 58,70 H50 Q45,69 46,64 L52,33 Q53,29 54,29Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="54" android:startY="29" android:endX="54" android:endY="71"
+                android:startColor="#D6F3EAFF" android:endColor="#FFF6FCFF" />
+        </aapt:attr>
+    </path>
+    <!-- Split elliptical bridge rings glow in stepped pastel colors. -->
+    <path android:pathData="M37,68 C32,70 30,73 33,76 C37,80 45,82 54,82 C64,82 73,80 77,76 C80,73 78,70 72,68"
+        android:strokeColor="#CCB8B0FD" android:strokeWidth="2.5" android:strokeLineCap="round" />
+    <path android:pathData="M38,75 C42,77 48,78 54,78 C60,78 66,77 70,75"
+        android:strokeColor="#B6A3F5F1" android:strokeWidth="1.6" android:strokeLineCap="round" />
+    <!-- A cut-paper sparkle, not a logotype. -->
+    <path android:pathData="M34,42 Q35,47 40,48 Q35,49 34,54 Q33,49 28,48 Q33,47 34,42Z"
+        android:fillColor="#EFD0C2FF" />
+    <path android:pathData="M74,42 Q75,46 79,47 Q75,48 74,52 Q73,48 69,47 Q73,46 74,42Z" android:fillColor="#FFF8DB" />
+</vector>

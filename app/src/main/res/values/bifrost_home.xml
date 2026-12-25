@@ -1,0 +1,15 @@
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="home_shizuku_disconnected">Shizuku disconnected</string>
+    <string name="home_freeze_mode">Freeze method: %1$s</string>
+    <string name="home_shizuku_disable">Disable via Shizuku</string>
+    <string name="home_shizuku_stop">Force stop via Shizuku</string>
+    <string name="home_shizuku_hide">Hide via Shizuku</string>
+    <string name="home_shizuku_suspend">Suspend via Shizuku</string>
+    <string name="home_selected_for_locking">Selected for locking</string>
+    <string name="home_filter_all">All · %1$d</string>
+    <string name="home_filter_frozen">Frozen · %1$d</string>
+    <string name="home_filter_active">Active · %1$d</string>
+    <string name="home_filter_no_frozen">No frozen apps in this group.</string>
+    <string name="home_filter_no_active">No active apps in this group.</string>
+    <string name="home_whitelisted_app">%1$s, whitelisted</string>
+</resources>

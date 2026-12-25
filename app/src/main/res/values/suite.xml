@@ -1,0 +1,17 @@
+<resources>
+    <string name="suite_freeze">Freeze</string>
+    <string name="suite_about">About Byfrost</string>
+    <string name="suite_home_frozen">Frozen apps · %1$d</string>
+    <string name="suite_home_managed">%1$d other managed apps are active</string>
+    <string name="suite_home_block">Apps with firewall rules · %1$d</string>
+    <string name="suite_home_locks">Apps selected for locking · %1$d</string>
+    <string name="suite_firewall_on_intent">Firewall enabled in settings</string>
+    <string name="suite_lock_paused">App Lock is paused</string>
+    <string name="suite_app_controls">App controls</string>
+    <string name="suite_manage_firewall">Open Firewall</string>
+    <string name="suite_firewall_saved_off">Rules are saved, but inactive while Firewall is off.</string>
+    <string name="suite_firewall_unsupported">No internet permission, a shared app ID, or a protected system app.</string>
+    <string name="suite_manage_lock">Change App Lock</string>
+    <string name="suite_lock_selected">Selected for App Lock</string>
+    <string name="suite_lock_not_selected">Not selected for App Lock</string>
+</resources>

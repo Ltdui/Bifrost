@@ -1,0 +1,27 @@
+<resources>
+    <string name="suite_lock_tab_search">Search apps</string>
+    <string name="suite_lock_tab_close_search">Close search</string>
+    <string name="suite_lock_tab_all">All</string>
+    <string name="suite_lock_tab_user">User</string>
+    <string name="suite_lock_tab_system">System</string>
+    <string name="suite_lock_tab_locked">Locked</string>
+    <string name="suite_lock_tab_not_locked">Unlocked</string>
+    <string name="suite_lock_tab_selected">Selected for App Lock</string>
+    <string name="suite_lock_tab_selection_count">%1$d selected</string>
+    <string name="suite_lock_tab_select">Select apps</string>
+    <string name="suite_lock_tab_select_shown">Select shown</string>
+    <string name="suite_lock_tab_clear_selection">Clear</string>
+    <string name="suite_lock_tab_done_selecting">Done selecting</string>
+    <string name="suite_lock_tab_lock_selected">Lock selected</string>
+    <string name="suite_lock_tab_unlock_selected">Unlock selected</string>
+    <string name="suite_lock_tab_confirm">Confirm App Lock changes</string>
+    <string name="suite_lock_tab_lock_confirm">Require App Lock for %1$d selected apps?</string>
+    <string name="suite_lock_tab_unlock_confirm">Remove App Lock for %1$d selected apps?</string>
+    <string name="suite_lock_tab_changed">%1$d rules updated</string>
+    <string name="suite_lock_tab_no_change">No rules changed</string>
+    <string name="suite_lock_tab_empty">No matching apps</string>
+    <string name="suite_lock_tab_unavailable">App is unavailable</string>
+    <string name="suite_lock_tab_paused">App Lock is off. Changes are saved for when protection is enabled.</string>
+    <string name="suite_lock_tab_settings">Go to Settings</string>
+    <string name="suite_lock_tab_auto_waiting">App Lock is waiting for a working backend. Check its permissions in Settings.</string>
+</resources>

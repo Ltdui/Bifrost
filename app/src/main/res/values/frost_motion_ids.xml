@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="frost_firewall_compose" type="id" />
+    <item name="frost_lock_compose" type="id" />
+    <item name="frost_settings_compose" type="id" />
+</resources>

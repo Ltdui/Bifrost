@@ -1,0 +1,26 @@
+# Byfrost Stable 77 — shared Spring + Ripple
+
+Base: Byfrost Stable 76. Focus: app-owned tap targets, not screen transition duration or feature redesign.
+
+## What changed
+- A reusable Compose press policy in the existing lockintro module shares stiffness 500 / damping 0.80 with the native Frost motion policy. Cards/rows scale to 0.97, buttons/chips to 0.95, and compact icon controls to 0.92; release returns to 1.0. Compose uses the actual Material interaction source, graphics-layer scale and interruptible spring. Material controls retain their existing ripple; custom clickable rows have one bounded Material ripple clipped to a rounded shape. No additional pointer detector, duplicate indication, click callback or delay.
+- App Lock digits 0–9, delete and submit keys use the common button feedback, including the original pressed shape. The digit enlargement now uses the spring policy. The previous 600 ms masked PIN shape morph, original color targets, haptic behavior, PIN attempts and fingerprint footer/eligibility remain identical. Password/pattern settings, credential verification, fingerprint button and permission dialogs use the shared press wrappers without changing authentication.
+- Home cards, grid cells, native tag tabs, floating nav pill, action FAB, Apps rows, independently clickable Freeze/Lock/Firewall controls, filter chips, action/batch buttons, About and details screens are covered. Existing native nav and icon press/ripple implementations are retained; the unified app card, selection checkbox and FAB add visual-only press feedback. Recycled card state resets. The FAB animates its icon rather than competing with its existing show/hide scale.
+- Settings preferences retain the existing preference row layout and preference state callbacks; app-owned list-selector choices, toggle rows, and menu items use shared press feedback, and Material dialogs retain their original callbacks. Native dialog buttons and list rows observe touch without consuming it, cancel on movement/cancel, and use a single native ripple.
+- Both portrait and landscape FAB layouts use the same native view type; initial compilation caught the mixed type and it was corrected.
+- Android system duration settings are respected by Compose and native ValueAnimator. No changes to navigation timings, cache implementation, services, enforcement, package identity, permissions, dynamic colors, light/dark themes, data or backup schema. No new remote dependency. Native context/overflow menus managed by Android/AppCompat, external launcher widgets, Android keyboard, system biometric dialog, text-editing, slider drag and security pattern-drawing gestures retain their platform behavior; forcing whole-view spring onto these would jeopardize input or accessibility.
+
+## Verification
+- Focused static integration test against v76: exact PIN logic/shape morph and fingerprint callback equivalence after normalizing visual wrapper changes; 23 service/repository/policy/data files byte-identical; shared wrapper/indication/cancellation and XML coverage checks passed.
+- Existing suite integration checks: three destinations, private entry/PIN, singleton Shizuku provider, backup exclusions, secure launch gate, foreground-only authorization, live firewall edits passed.
+- Host Kotlin tests passed: backend failover (16 readiness combinations), relock, PIN attempts, 128 PIN geometry cases, 4 fingerprint eligibility and 514 dot-window cases, 10 boot-policy, 42 firewall network-path, 22 firewall batch, 5 quick-freeze, 20 managed hold-freeze, 13 Home grid, 16 Home projection, 10 readiness/6 navigation pairs/100 interrupted sequences, 13 route motion, 26 drag and 25 swipe, 9 latest-tab, 13 projection cache, 13 catalog refresh, 9 icon pack, 25 backup, 284 unified filter/projection/epoch, 17 analytic motion assertions.
+- These are host/static tests, not Android rendering, TalkBack, device authentication or actual network enforcement tests. No Moto G73/emulator or new trace was available; no FPS, frame-time, jank, or visual-exactness claims.
+- Device check: install over v76; briefly tap then hold PIN keys, delete and submit; rapid taps and scroll cancellation; fingerprint on/off, wrong PIN/correct PIN; Home/Apps/Settings, batch menus, native dialogs; repeat dark/light and animator duration scale 0. Record a new Perfetto trace only if investigating performance.
+
+## Release
+
+- Release build: successful in 7m 1s (200 tasks: 155 executed, 45 up-to-date). Kotlin/Java compilation, R8/resource shrinking, fatal release lint and packaging passed.
+- Label: Byfrost Stable 77; versionCode 77. Human-readable internal versionName remains the v76 base string; upgrade ordering is determined by the incremented versionCode.
+- Package: com.aistra.hail.freezehold.stable72; minSdk 26, targetSdk 36; arm64-v8a, armeabi-v7a, x86, x86_64. APK signature v2 valid, original v76 certificate SHA-256 988e6d5d15e52a9d8020c526d6634e68e3bc9e0a1c2974853bee2526d0199ab7. 16 KiB alignment verified. Baseline profile packaged (9,075 bytes; metadata 1,259 bytes); diagnostics/profileable shell not enabled in production.
+- APK bytes: 7,178,570 (only 4 bytes larger than v76); SHA-256 c062d1b8126e1bb116f224296aa252ce1cbc78e495513678dc6b603af383bcbd.
+- No credentials included in the source archive. Install as an update; do not uninstall v76.

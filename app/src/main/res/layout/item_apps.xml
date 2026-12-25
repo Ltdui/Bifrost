@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.aistra.hail.ui.motion.SpringCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="4dp"
+    android:layout_marginEnd="4dp"
+    android:layout_marginBottom="5dp"
+    app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+    app:cardCornerRadius="15dp"
+    app:cardElevation="0dp"
+    app:strokeWidth="0dp">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="63dp"
+        android:gravity="center_vertical"
+        android:paddingStart="7dp"
+        android:paddingEnd="8dp"
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp">
+
+        <!-- Browse is the default; avoid inflating a hidden MaterialCheckBox for every row. -->
+        <ViewStub
+            android:id="@+id/app_star_stub"
+            android:inflatedId="@+id/app_star"
+            android:layout="@layout/item_apps_check"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:visibility="gone" />
+        <ImageView
+            android:id="@+id/app_icon"
+            android:layout_width="39dp"
+            android:layout_height="39dp"
+            android:layout_marginEnd="10dp"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter"
+            tools:src="@mipmap/ic_launcher" />
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/app_name"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+                android:textColor="?attr/colorOnSurface"
+                android:textStyle="bold"
+                tools:text="Telegram" />
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/app_desc"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:ellipsize="middle"
+                android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                tools:text="org.telegram.messenger" />
+        </LinearLayout>
+        <com.aistra.hail.ui.apps.UnifiedControlView
+            android:id="@+id/freeze_control"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:padding="12dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_round_frozen"
+            android:focusable="true"
+            android:clickable="true" />
+        <com.aistra.hail.ui.apps.UnifiedControlView
+            android:id="@+id/lock_control"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:padding="12dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_frost_app_lock"
+            android:focusable="true"
+            android:clickable="true" />
+        <com.aistra.hail.ui.apps.UnifiedControlView
+            android:id="@+id/firewall_control"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:padding="12dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_frost_firewall"
+            android:focusable="true"
+            android:clickable="true" />
+    </LinearLayout>
+</com.aistra.hail.ui.motion.SpringCardView>

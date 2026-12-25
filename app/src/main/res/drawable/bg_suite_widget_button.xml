@@ -1,0 +1,8 @@
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="@color/suite_widget_tap">
+    <item android:id="@android:id/mask">
+        <shape>
+            <solid android:color="@android:color/white"/>
+            <corners android:radius="19dp"/>
+        </shape>
+    </item>
+</ripple>

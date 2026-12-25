@@ -1,0 +1,9 @@
+<resources>
+    <string name="hold_freeze_title">দুই তালিকা একসঙ্গে ফ্রিজ করবেন?</string>
+    <string name="hold_freeze_message">%1$dটি সক্রিয় ম্যানেজ করা অ্যাপ ফ্রিজ হবে। এর মধ্যে %2$dটি হোয়াইটলিস্টে আছে। শুধু এইবার হোয়াইটলিস্ট উপেক্ষা করা হবে। সিস্টেম অ্যাপ, লঞ্চার, কিবোর্ড, VPN ও জরুরি অ্যাপ বাদ থাকবে।</string>
+    <string name="hold_freeze_force_stop">Force stop মোডে একসঙ্গে ফেরানো যাবে না। আবার চালু করতে অ্যাপটি খুলুন।</string>
+    <string name="hold_freeze_safety_unavailable">কোন অ্যাপ সুরক্ষিত রাখতে হবে তা যাচাই করা যায়নি। ফ্রিজ করা হয়নি।</string>
+    <string name="hold_freeze_mode_changed">ফ্রিজের পদ্ধতি বদলেছে। তালিকা দেখতে বোতামটি আবার চেপে ধরুন।</string>
+    <string name="hold_freeze_result">ফ্রিজ হয়েছে: %1$d। বাদ গেছে বা ব্যর্থ: %2$d।</string>
+    <string name="hold_unfreeze_result">ফিরেছে: %1$d। বাদ গেছে বা ব্যর্থ: %2$d।</string>
+</resources>

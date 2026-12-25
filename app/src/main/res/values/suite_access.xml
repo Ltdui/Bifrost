@@ -1,0 +1,17 @@
+<resources>
+    <string name="suite_tile_freeze">Byfrost Freeze</string>
+    <string name="suite_tile_firewall">Byfrost Firewall</string>
+    <string name="suite_tile_app_lock">Byfrost App Lock</string>
+    <string name="suite_widget_title">Byfrost quick access</string>
+    <string name="suite_widget_description">Open Freeze, Firewall, or App Lock in Byfrost.</string>
+    <string name="suite_widget_freeze">Freeze</string>
+    <string name="suite_widget_firewall">Firewall</string>
+    <string name="suite_widget_app_lock">App Lock</string>
+    <string name="suite_widget_open_freeze">Open Freeze</string>
+    <string name="suite_widget_open_firewall">Open Firewall</string>
+    <string name="suite_widget_open_app_lock">Open App Lock</string>
+    <color name="suite_widget_surface">#E5ECFF</color>
+    <color name="suite_widget_foreground">#162343</color>
+    <color name="suite_widget_border">#BCC8E3</color>
+    <color name="suite_widget_tap">#33162343</color>
+</resources>

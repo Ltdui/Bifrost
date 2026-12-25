@@ -1,0 +1,9 @@
+<resources>
+    <string name="hold_freeze_title">Freeze both managed lists?</string>
+    <string name="hold_freeze_message">Freeze %1$d active managed apps, including %2$d whitelisted apps. This ignores the whitelist just once. System apps, Home launchers, keyboards, VPN apps, and essential access tools are skipped.</string>
+    <string name="hold_freeze_force_stop">Force stop has no batch Undo. Open an app again to restart it.</string>
+    <string name="hold_freeze_safety_unavailable">Could not check which apps must be protected. No batch was started.</string>
+    <string name="hold_freeze_mode_changed">The freeze method changed. Hold the button again to freeze.</string>
+    <string name="hold_freeze_result">Frozen: %1$d. Skipped or unsuccessful: %2$d.</string>
+    <string name="hold_unfreeze_result">Restored: %1$d. Skipped or unsuccessful: %2$d.</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="lock_prompt_top">#171717</color>
+    <color name="lock_prompt_body">#202020</color>
+    <bool name="lock_prompt_use_dark_status_icons">false</bool>
+</resources>

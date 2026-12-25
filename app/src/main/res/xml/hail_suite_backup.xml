@@ -1,0 +1,1 @@
+<full-backup-content><exclude domain="sharedpref" path="app_lock_prefs.xml"/><exclude domain="sharedpref" path="app_lock_settings.xml"/><exclude domain="sharedpref" path="app_prefs.xml"/><exclude domain="file" path="audit_log.txt"/></full-backup-content>

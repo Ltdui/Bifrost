@@ -1,0 +1,30 @@
+# Byfrost Stable 78 — batch toolbar, rounded surfaces and quieter Freeze
+
+Base: Stable 77. Implemented from the owner's annotated Moto G73 screenshots and follow-up directions.
+
+## Batch selection header
+- Search remains usable, moved one 48dp action slot left in Batch mode to accommodate Select All; Close and overflow stay. Select All toggles every app in the current filtered/search result, including off-screen rows in that result; selecting again clears those matching apps while preserving selections from other filters. No hidden/unfiltered apps are silently added.
+- Removed the separate Select visible and Batch actions pills. Kept selection count. Apps title now carries the three existing Freeze, App Lock, Firewall glyphs as independent 48dp Spring + Ripple actions, including while searching. Actions are disabled before any selection, and each category presents explicit choices: freeze/unfreeze, enable/disable lock, block/allow internet and individual Wi-Fi/mobile controls. More batch actions remain under overflow, including pre-existing advanced actions.
+- No layout change to normal browse legend, navigation pill or app list. Compact toolbar uses smaller side padding and omits decorative logo only under 320dp; Search, Select All, Close and More retain their native control sizes.
+- All underlying freeze, lock, network and authentication functions remain byte-identical. Lock enable/disable still use the existing credential request, epoch and eligibility checks. New grouped choice dispatch protects against stale or empty selections.
+
+## Freeze feedback
+- Removed the Home hold-freeze persistent white result snackbar and its embedded Undo. On a fully confirmed success, no result popup is shown. Skipped/failed operations produce a brief existing-system toast with real confirmed and unsuccessful counts; the safety-unavailable and empty-target messages remain. Ordinary Unfreeze controls remain available. No changes to actual freeze/unfreeze execution, verification or whitelist eligibility.
+
+## Rounded-corner audit
+- Examined app, applock, lockintro and lockpattern Kotlin and XML (explicit rectangle shapes, small/zero corners, default component shapes, popup styles, dialogs, native drawables and app theme).
+- Shared Material3 component corner scale for app and App Lock: 16dp extra-small, 18dp small, 20dp medium, 24dp large, 28dp extra-large, 36dp large-increased. Existing explicit shapes take precedence. This replaces the very small default chip/text field/menu/card corners without rounding the entire screen.
+- All shared SpringFilterChips use a capsule shape. Compose Settings dropdown menu 20dp outer corners. Native Android context menu, AppCompat overflow and popup menu use a theme-aware 20dp rounded surface. Material XML default component corners follow the same scale. Increased near-square grouped App Lock settings row corners from 6 to 12dp and legacy app icon backing from 8 to 14dp; legacy firewall badges use capsule shape; small 23dp details badge is circular.
+- Existing PIN dots/600ms morph, PIN keypad and fingerprint layout, 88%/66dp/33dp navigation pill, app card layout, exact full-screen security background, toolbar scroll-edge and icon artwork remain unchanged. The 10dp-high page indicator already had a fully rounded 5dp corner. Full-screen surfaces, list containers, dividers, background edges, OS keyboard and system biometric dialogs are not clipped or reshaped. No new dependency.
+
+## Verification
+- Static v78 comparison against the actual v77 archive checked menu routing, preserved credential/security callbacks, identical operation bodies, success-toast guard, native/Compose shape resource wiring, fixed minimum sizes and retained original PIN and route code. 567 existing files are byte-identical. Suite integration checks passed.
+- Host Kotlin: seven grouped feature choices; 256 filtered-selection combinations, 512 stale/empty menu checks; 284 prior filter/projection/epoch checks; 16 backend readiness, relock, PIN attempts, 128 PIN geometry, 4 fingerprint eligibility, 514 masked dot-window, 10 boot policy, 42 network path, 22 firewall batch, 5 quick freeze, 20 managed hold, 13 home grid, 16 home projection, 10 route readiness/6 directed pairs/100 interruptions, 13 route motion, 26 drag, 25 swipe, 9 latest tab, 13 projection cache, 13 catalog, 9 icon pack, 25 backup, 17 analytic spring checks. Host checks don't measure real Android rendering or actual service enforcement.
+- Physical Moto G73/emulator not available here. Test rapid select all/deselect while filtering, selection from other filters, search in batch mode, all seven group actions, authentication for both lock actions, overflow More, long-press context menu corners in both themes, successful Home hold-freeze without popup, and failure message if appropriate. Do not claim measured 120Hz frame timing.
+
+## Release
+
+- Gradle :app:assembleRelease: BUILD SUCCESSFUL in 16m 27s, all 200 tasks executed. Kotlin/Java compilation, release fatal lint, R8/resource shrinking, signing, and packaging passed.
+- APK 7,181,946 bytes (6.85 MiB, +3,376 bytes vs v77). SHA-256 8940b9e997c98535156e4fa978801321add155cfd077ce32cbf6659a023ce83e.
+- APK label Byfrost Stable 78; versionCode 78; versionName 1.11.0-frost.28-hold.2-touch.1-backup.1-perf.1-motion.1-cache.1-ready.1-render.1-trace.1-unified.1-locklayout.1-pinmotion.1-press.1-batchheader.1. Same package com.aistra.hail.freezehold.stable72; min26 target36; all four ABIs arm64-v8a, armeabi-v7a, x86, x86_64. Valid APK v2 signature, identical existing certificate SHA-256 988e6d5d15e52a9d8020c526d6634e68e3bc9e0a1c2974853bee2526d0199ab7; 16 KiB zipalign verification successful. Baseline prof 11,157 bytes, profm 1,258 bytes. Profileable shell disabled.
+- Compiled resource table contains all three batch labels, Select All label, all three rounded menu styles wired into Theme.Base. Binary XML verified 20dp corner radius (0x1401) and theme color; R8 mapping includes grouped batch actions and shared corner policy. Source archive contains no private signing credentials. Install as an update over Stable 77 without uninstalling.

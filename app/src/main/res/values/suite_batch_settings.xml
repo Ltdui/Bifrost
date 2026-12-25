@@ -1,0 +1,16 @@
+<resources>
+    <string name="suite_select_apps">Select apps</string>
+    <string name="suite_done_selecting">Done selecting</string>
+    <string name="suite_clear_selection">Clear selection</string>
+    <string name="suite_select_visible">Select visible</string>
+    <string name="suite_selected_count">%1$d apps selected</string>
+    <string name="suite_apply_rules">Change network rules</string>
+    <string name="suite_batch_other_rules">Only the chosen networks will change. Protected apps cannot be selected.</string>
+    <string name="suite_no_eligible">None of these apps can be changed.</string>
+    <string name="suite_firewall_batch_result">Rules changed for %1$d apps. Skipped: %2$d.</string>
+    <string name="suite_settings_intro">Freeze, Firewall and App Lock settings live here.</string>
+    <string name="suite_power_firewall">Enable Firewall</string>
+    <string name="suite_lock_settings">App Lock settings</string>
+    <string name="suite_lock_settings_summary">PIN, fingerprints, relock timers and permissions</string>
+    <string name="suite_open_lock_setup">Set up App Lock first</string>
+</resources>

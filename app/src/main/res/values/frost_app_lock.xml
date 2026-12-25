@@ -1,0 +1,8 @@
+<resources>
+    <string name="frost_app_lock">App Lock</string>
+    <string name="frost_lock_choose">Choose which apps need a PIN before you open them. Fingerprint is optional and starts only when you tap its icon.</string>
+    <string name="frost_lock_start">Set up App Lock</string>
+    <string name="frost_lock_manage">Open App Lock controls</string>
+    <string name="frost_lock_permission">App Lock needs its own permissions. With automatic mode, grant Shizuku and overlay access, and enable Accessibility if you want it to take over when Shizuku stops.</string>
+    <string name="frost_lock_separate">Freeze and Firewall work independently of App Lock.</string>
+</resources>

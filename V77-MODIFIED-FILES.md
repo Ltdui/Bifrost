@@ -1,0 +1,62 @@
+# Byfrost Stable 77 — modified files
+
+48 previous files changed; 527 byte-identical; 7 new tracked files.
+
+## Modified
+- `app/build.gradle.kts`
+- `app/src/main/kotlin/com/aistra/hail/firewall/FirewallBatchDialog.kt`
+- `app/src/main/kotlin/com/aistra/hail/firewall/FirewallFragment.kt`
+- `app/src/main/kotlin/com/aistra/hail/ui/about/AboutFragment.kt`
+- `app/src/main/kotlin/com/aistra/hail/ui/api/ApiActivity.kt`
+- `app/src/main/kotlin/com/aistra/hail/ui/apps/AppsAdapter.kt`
+- `app/src/main/kotlin/com/aistra/hail/ui/apps/AppsFragment.kt`
+- `app/src/main/kotlin/com/aistra/hail/ui/apps/FrostFreezeHeader.kt`
+- `app/src/main/kotlin/com/aistra/hail/ui/frost/FrostActionsFragment.kt`
+- `app/src/main/kotlin/com/aistra/hail/ui/frost/FrostDetails.kt`
+- `app/src/main/kotlin/com/aistra/hail/ui/frost/SuiteAppControls.kt`
+- `app/src/main/kotlin/com/aistra/hail/ui/home/FrostDashboard.kt`
+- `app/src/main/kotlin/com/aistra/hail/ui/home/HomeFragment.kt`
+- `app/src/main/kotlin/com/aistra/hail/ui/home/PagerFragment.kt`
+- `app/src/main/kotlin/com/aistra/hail/ui/lock/AppLockFragment.kt`
+- `app/src/main/kotlin/com/aistra/hail/ui/main/MainActivity.kt`
+- `app/src/main/kotlin/com/aistra/hail/ui/motion/FrostComposePress.kt`
+- `app/src/main/kotlin/com/aistra/hail/ui/motion/FrostMotion.kt`
+- `app/src/main/kotlin/com/aistra/hail/ui/settings/SettingsFragment.kt`
+- `app/src/main/res/layout-land/app_bar_main.xml`
+- `app/src/main/res/layout/app_bar_main.xml`
+- `app/src/main/res/layout/item_apps.xml`
+- `app/src/main/res/layout/item_apps_check.xml`
+- `applock/src/main/java/dev/pranav/applock/MainActivity.kt`
+- `applock/src/main/java/dev/pranav/applock/SingleAppLockActivity.kt`
+- `applock/src/main/java/dev/pranav/applock/features/admin/AdminDisableActivity.kt`
+- `applock/src/main/java/dev/pranav/applock/features/antiuninstall/ui/AntiUninstallScreen.kt`
+- `applock/src/main/java/dev/pranav/applock/features/appintro/ui/AppIntroScreen.kt`
+- `applock/src/main/java/dev/pranav/applock/features/applist/ui/MainScreen.kt`
+- `applock/src/main/java/dev/pranav/applock/features/lockscreen/ui/AlphanumericPasswordOverlayScreen.kt`
+- `applock/src/main/java/dev/pranav/applock/features/lockscreen/ui/MinimalPinPrompt.kt`
+- `applock/src/main/java/dev/pranav/applock/features/lockscreen/ui/PasswordOverlayScreen.kt`
+- `applock/src/main/java/dev/pranav/applock/features/lockscreen/ui/PatternLockScreen.kt`
+- `applock/src/main/java/dev/pranav/applock/features/setpassword/ui/AlphanumericSetPasswordScreen.kt`
+- `applock/src/main/java/dev/pranav/applock/features/setpassword/ui/PatternSetPasswordScreen.kt`
+- `applock/src/main/java/dev/pranav/applock/features/setpassword/ui/SetPasswordScreen.kt`
+- `applock/src/main/java/dev/pranav/applock/features/settings/ui/SettingsScreen.kt`
+- `applock/src/main/java/dev/pranav/applock/features/triggerexclusions/ui/TriggerExclusionsScreen.kt`
+- `applock/src/main/java/dev/pranav/applock/ui/components/AccessibilityServiceGuideDialog.kt`
+- `applock/src/main/java/dev/pranav/applock/ui/components/AdminPasswordVerificationDialog.kt`
+- `applock/src/main/java/dev/pranav/applock/ui/components/AntiUninstallAccessibilityPermissionDialog.kt`
+- `applock/src/main/java/dev/pranav/applock/ui/components/AppLockCredentialDialog.kt`
+- `applock/src/main/java/dev/pranav/applock/ui/components/DeviceAdminPermissionDialog.kt`
+- `applock/src/main/java/dev/pranav/applock/ui/components/DonateButton.kt`
+- `applock/src/main/java/dev/pranav/applock/ui/components/ShizukuPermissionDialog.kt`
+- `applock/src/main/java/dev/pranav/applock/ui/components/UsageStatsPermission.kt`
+- `lockintro/src/main/java/dev/pranav/appintro/AppIntro.kt`
+- `lockintro/src/main/java/dev/pranav/appintro/IntroPageContent.kt`
+
+## Added
+- `BYFROST-77-UNIVERSAL-PRESS.md`
+- `V77-MODIFIED-FILES.md`
+- `app/src/main/kotlin/com/aistra/hail/ui/motion/SpringNativeViews.kt`
+- `app/src/main/kotlin/com/aistra/hail/ui/settings/SpringPreferences.kt`
+- `lockintro/src/main/java/dev/pranav/appintro/motion/SpringPress.kt`
+- `lockintro/src/main/java/dev/pranav/appintro/motion/SpringPressTokens.kt`
+- `verification/check_v77_press.py`

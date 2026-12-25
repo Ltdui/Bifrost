@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="frost_settings_subtitle">Customize Hail to work your way</string>
+    <string name="frost_settings_automation">Automation</string>
+    <string name="frost_settings_appearance">Appearance</string>
+    <string name="frost_settings_dynamic_color">Wallpaper colors</string>
+    <string name="frost_settings_dynamic_color_summary">Use your system palette throughout Byfrost, including the App Lock screen.</string>
+    <string name="frost_settings_excluded_apps">Excluded apps</string>
+    <string name="frost_settings_excluded_summary">Manage apps exempt from automatic freezing.</string>
+    <string name="frost_settings_excluded_empty">No apps excluded. To exclude an app, select it and open More.</string>
+</resources>

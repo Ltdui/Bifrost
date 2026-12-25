@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fullscreen_fork_name" translatable="false">App Lock</string>
+    <string name="minimal_pin_unlock_heading" translatable="false">Enter password to unlock</string>
+    <string name="lock_use_fingerprint">Use fingerprint</string>
+    <string name="lock_fingerprint_disabled">Fingerprint off</string>
+    <string name="lock_pin_digits_entered">%1$d PIN digits entered</string>
+    <string name="lock_identity_verify">Verify it’s you</string>
+    <string name="lock_identity_protected">This app is protected with app lock</string>
+    <string name="auto_active_shizuku">Active: Shizuku</string>
+    <string name="auto_active_accessibility">Active: Accessibility</string>
+    <string name="auto_protection_inactive">Protection inactive</string>
+    <string name="auto_accessibility_ready">Accessibility fallback connected</string>
+    <string name="auto_accessibility_not_connected">Accessibility is enabled in Settings, but the service is not connected. Check the App Lock entry in Android Accessibility settings.</string>
+    <string name="auto_accessibility_off">Accessibility fallback is off.</string>
+    <string name="auto_open_accessibility">Open Accessibility settings</string>
+    <string name="auto_start_shizuku">Start Shizuku to use it as the primary backend.</string>
+    <string name="auto_allow_shizuku">Allow App Lock in Shizuku</string>
+    <string name="auto_allow_shizuku_overlay">Allow display over other apps for Shizuku</string>
+</resources>

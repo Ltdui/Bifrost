@@ -1,0 +1,8 @@
+<resources>
+    <string name="suite_confirm_master_enable">Turn on App Lock?</string>
+    <string name="suite_confirm_master_disable">Turn off App Lock?</string>
+    <string name="suite_confirm_master_message">Confirm your App Lock credential before changing protection for all selected apps.</string>
+    <string name="suite_confirm_rule_enable">Lock this app?</string>
+    <string name="suite_confirm_rule_disable">Remove this app’s lock?</string>
+    <string name="suite_confirm_single_message">Confirm your App Lock credential to change the rule for %1$s.</string>
+</resources>

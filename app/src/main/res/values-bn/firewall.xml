@@ -1,0 +1,6 @@
+<resources>
+    <string name="hail_fw_all_networks">সব নেটওয়ার্ক</string>
+    <string name="hail_fw_partially_blocked">একটি নেটওয়ার্ক ব্লক করা</string>
+    <string name="hail_fw_scope">সব নেটওয়ার্ক মানে Wi-Fi ও মোবাইল ডেটা। রোমিংও মোবাইল ডেটার অন্তর্ভুক্ত। একাধিক বা অজানা সংযোগে সবচেয়ে কড়া নিয়ম প্রযোজ্য। ফ্রিজের নিয়ম বদলায়নি।</string>
+    <string name="hail_fw_all_networks_hint">সব নেটওয়ার্ক · Wi-Fi ও মোবাইল ডেটা</string>
+</resources>

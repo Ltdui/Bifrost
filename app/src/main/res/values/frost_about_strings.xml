@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="frost_about_intro">Freeze apps, manage network access, and protect apps on Android.</string>
+    <string name="frost_about_open_source">Open source</string>
+    <string name="frost_about_license_caption">Licensed under GPL-3.0-or-later</string>
+    <string name="frost_about_repository">Repository</string>
+    <string name="frost_about_releases">Releases</string>
+    <string name="frost_about_releases_caption">Download the latest upstream APK</string>
+    <string name="frost_about_report">Report an issue</string>
+    <string name="frost_about_report_caption">Bug reports and feature requests</string>
+    <string name="frost_about_credits">Credits</string>
+    <string name="frost_about_credits_caption">Libraries and acknowledgements</string>
+    <string name="frost_about_community">Project and community</string>
+    <string name="frost_about_why_free">Why free software?</string>
+    <string name="frost_about_copyright">Copyright © 2021–2026 Aistra\nCopyright © 2022–2026 Hail contributors</string>
+    <string name="frost_about_view_license">View license</string>
+</resources>

@@ -1,0 +1,30 @@
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="frost_launcher_name" translatable="false">Byfrost</string>
+    <string name="board_navigation">Primary navigation</string>
+    <string name="frost_subhead">Keep your apps in control</string>
+    <string name="frost_shizuku_ready">Shizuku connected</string>
+    <string name="frost_shizuku_off">Shizuku not connected</string>
+    <string name="frost_mode_title">Working mode</string>
+    <string name="frost_shizuku_permission">Shizuku permission required</string>
+    <string name="frost_frozen_apps">Frozen apps</string>
+    <string name="frost_active_apps">Active apps</string>
+    <string name="frost_confirm_managed">Apply this action to %1$d managed apps?</string>
+    <string name="frost_managed_apps">Managed apps</string>
+    <string name="frost_empty_apps">Add apps from the Apps tab to manage them here.</string>
+    <string name="frost_details">App details</string>
+    <string name="frost_batch">Batch actions</string>
+    <string name="frost_app_package">Package name</string>
+    <string name="frost_app_version">Version</string>
+    <string name="frost_app_installer">Install source</string>
+    <string name="frost_more">More</string>
+    <string name="frost_launch">Launch</string>
+    <string name="frost_active">Active</string>
+    <string name="frost_frozen">Frozen</string>
+    <string name="frost_not_installed">Not installed</string>
+    <string name="frost_add_tags">Add tags</string>
+    <string name="frost_remove_tags">Remove tags</string>
+    <item name="frost_home_batch" type="id" />
+    <item name="frost_home_batch_panel" type="id" />
+    <string name="frost_selection_options">Selection options</string>
+    <string name="frost_freeze_shortcut_label">Tap to freeze non-whitelisted managed apps. Hold to immediately freeze eligible managed apps including whitelisted apps.</string>
+</resources>

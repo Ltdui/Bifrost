@@ -1,0 +1,4 @@
+<resources>
+    <string name="single_app_lock_toggle">Require App Lock for this app</string>
+    <string name="single_app_lock_paused">Selection saved. App Lock is currently off in App Lock settings.</string>
+</resources>

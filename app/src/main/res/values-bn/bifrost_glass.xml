@@ -1,0 +1,8 @@
+<resources>
+    <string name="frost_settings_dynamic_color">ওয়ালপেপারের রং</string>
+    <string name="frost_settings_dynamic_color_summary">অ্যাপ লক স্ক্রিনসহ পুরো Byfrost-এ ফোনের রং ব্যবহার করুন।</string>
+    <string name="bifrost_style_title">দেখার ধরন</string>
+    <string name="bifrost_style_material">ম্যাটেরিয়াল</string>
+    <string name="bifrost_style_glass">ফ্রস্টেড গ্লাস</string>
+    <string name="bifrost_glass_wallpaper_summary">ধূসর ব্যাকগ্রাউন্ড রেখে বোতাম, নির্বাচিত অপশন ও অ্যাপ লকের কীপ্যাডে ফোনের রং ব্যবহার করুন।</string>
+</resources>

@@ -1,0 +1,20 @@
+# Hail Frost 1.11.0
+Redesign based on upstream Hail v1.11.0, commit `8bd6f4db2156e0a73bc995740abfa637ec2c2ee0`. This repository remains GPL-3.0; see LICENSE and upstream acknowledgements. This is not the upstream author's signed release.
+
+## Build
+Use JDK 21 and Android SDK platform 36. The project's original Gradle logic reads Git metadata. A ZIP extraction has no Git history; after extracting, run `git init`, `git add .`, and `git -c user.name="Local builder" -c user.email="local@invalid" commit -m "[release] local Frost source"`. Configure the Android SDK in Android Studio or with ANDROID_HOME, then use `./gradlew :app:assembleRelease` (or `gradlew.bat` on Windows). Local permission to run the POSIX wrapper may require `chmod +x gradlew`. Supply your own signing configuration using the included sample. Private signing materials are not included.
+
+Application ID `com.aistra.hail` as requested, SDK 23 minimum and SDK 36 target. Launcher label: **Hail Frost**. This local build uses a different signing key from upstream and the previously signed same-ID build. It will not update or install beside another app using that same package and a different signer. The earlier `com.aistra.hail.frost` version uses a separate app ID and can remain. Do not uninstall the original just to test. Android treats each package as separate storage and does not migrate app settings, Shizuku permission, launcher shortcuts or automation.
+
+## Source
+Run `python3 verification/verify_frost.py` for the included static checks. This validates resource structure, selected colors/contrast, navigation roles and compatibility, not Android runtime behavior. See the accompanying verification report for measured build, device and APK results.
+
+Navigation: left/right swipes switch primary screens when child controls do not own the gesture. On Home, the existing horizontal group pager has priority where applicable; the bottom pill remains swipeable. System edge Back, vertical scrolling, sliders, tap navigation and reduced-motion preferences are respected by the implementation. The Quick Settings Freeze All and other one-shot actions stay in the system's inactive (but clickable) appearance; only the actual Auto-freeze toggle shows its enabled state.
+
+Frost.4: on compact displays the pill is an overlay, not a separate footer. Content keeps an end-of-scroll clearance so the last row can move above the pill. Top app bar and the system status-icon area share the app's background without a raised color strip. Tab taps and swipes have a synchronized sliding selection marker; details/batch use the same short motion. Bold Apps and Settings headings share a 32sp, 900-weight style. The Android animation scale can disable the custom motion.
+
+Frost.5 candidate: the simultaneous fragment enter/exit fades are removed. Only the resumed, current destination view can run the short incoming translation; outgoing content has no transition and the host has an opaque matching canvas. Reduced-motion and stock swipe direction handling stay unchanged, along with the floating pill, heading and status-bar changes. Do not treat the candidate as ready until Android transition frames have been checked.
+
+Frost.6: removes the Recent apps heading, entries, message and See all link from Home after phone feedback. The dashboard no longer records launches for that removed section. The Managed apps heading uses the theme's on-surface text color. Freeze/Unfreeze, the Apps tab, managed lists and settings are unchanged. This build maintains the requested package ID, but an APK signed with a different certificate cannot replace the user's existing installation.
+
+Frost.7 applies a 32dp theme-colored scroll-edge gradient to Home, Apps, Settings, About, Details and Batch. It gains opacity over the first 32dp of scroll and blends a clipped edge into the existing app/status canvas, without a new header card or gesture-intercepting view. At scroll position zero no fade is drawn. Status icons, navigation, layout and app behavior are unchanged. The rebuild uses an independent signature; keep installed Hail versions if the system refuses an in-place update.

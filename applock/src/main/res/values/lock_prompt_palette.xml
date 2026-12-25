@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="lock_prompt_top">#F2F3F8</color>
+    <color name="lock_prompt_body">#FCFCFF</color>
+    <bool name="lock_prompt_use_dark_status_icons">true</bool>
+</resources>

@@ -1,0 +1,14 @@
+<resources>
+    <string name="frost_detail_back">Go back</string>
+    <string name="frost_detail_copy">Copy %1$s</string>
+    <string name="frost_detail_tags">Tags</string>
+    <string name="frost_detail_remove_tag">Remove tag %1$s</string>
+    <string name="frost_detail_batch_title">Batch actions</string>
+    <string name="frost_detail_clear_selection">Clear selection</string>
+    <string name="frost_detail_remove_selection">Deselect %1$s</string>
+    <string name="frost_detail_apply_selected">Apply to selected</string>
+    <plurals name="frost_detail_selection_count">
+        <item quantity="one">%d app selected</item>
+        <item quantity="other">%d apps selected</item>
+    </plurals>
+</resources>

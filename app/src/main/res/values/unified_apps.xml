@@ -1,0 +1,38 @@
+<resources>
+    <item name="nav_firewall" type="id"/>
+    <item name="nav_app_lock" type="id"/>
+    <string name="unified_loading">Loading apps…</string>
+    <string name="unified_locked">Locked</string>
+    <string name="unified_blocked">Network blocked</string>
+    <string name="unified_unlocked">Not locked</string>
+    <string name="unified_allowed">Network allowed</string>
+    <string name="unified_internet">Internet permission</string>
+    <string name="unified_lock_enable">Enable App Lock</string>
+    <string name="unified_lock_disable">Disable App Lock</string>
+    <string name="unified_block">Block Internet</string>
+    <string name="unified_allow">Allow Internet</string>
+    <string name="unified_more">More batch actions</string>
+    <string name="unified_lock_saved">%1$d App Lock rules updated, %2$d unavailable. See protection status above.</string>
+    <string name="unified_result">%1$d confirmed, %2$d failed or unavailable</string>
+    <string name="unified_rules_saved">%1$d rules saved, %2$d unavailable. Firewall enforcement status is shown above.</string>
+    <string name="unified_fw_status">Firewall: %1$s</string>
+    <string name="unified_fw_pending">Rule saved; enforcement not confirmed</string>
+    <string name="unified_fw_partial">Network rule: Wi-Fi or mobile only</string>
+    <string name="unified_fw_options">Network controls</string>
+    <string name="unified_lock_setup">Set up App Lock</string>
+    <string name="unified_lock_paused">App Lock protection is paused or waiting for its backend. Manage in Settings.</string>
+    <string name="unified_unavailable">Unavailable</string>
+    <string name="unified_control_desc">%1$s, %2$s: %3$s</string>
+    <string name="unified_working">Operation in progress</string>
+    <string name="unified_rule_on">Rule enabled</string>
+    <string name="unified_rule_off">Rule disabled</string>
+    <string name="unified_fw_enable">Firewall is off. Enable protection in Settings to enforce saved rules.</string>
+    <string name="unified_fw_confirmed">Blocking on current network</string>
+    <string name="unified_fw_unknown">Network enforcement not confirmed</string>
+    <string name="unified_filter_info">Select a filter or manage all apps.</string>
+    <string name="unified_select_all_shown">Select all matching apps</string>
+    <string name="unified_deselect_all_shown">Deselect all matching apps</string>
+    <string name="unified_batch_freeze">Batch Freeze</string>
+    <string name="unified_batch_lock">Batch App Lock</string>
+    <string name="unified_batch_network">Batch Firewall</string>
+</resources>

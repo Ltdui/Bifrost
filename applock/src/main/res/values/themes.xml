@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="Theme.AppLock" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.AppLock.BlendedLock" parent="Theme.AppLock">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">@bool/lock_prompt_use_dark_status_icons</item>
+        <item name="android:windowBackground">@color/lock_prompt_top</item>
+        <item name="android:windowIsTranslucent">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+
+</resources>

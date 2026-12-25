@@ -1,0 +1,13 @@
+<resources>
+    <string name="suite_tile_freeze">Byfrost ফ্রিজ</string>
+    <string name="suite_tile_firewall">Byfrost ফায়ারওয়াল</string>
+    <string name="suite_tile_app_lock">Byfrost অ্যাপ লক</string>
+    <string name="suite_widget_title">Byfrost দ্রুত খুলুন</string>
+    <string name="suite_widget_description">Byfrost-এর ফ্রিজ, ফায়ারওয়াল বা অ্যাপ লক খুলুন।</string>
+    <string name="suite_widget_freeze">ফ্রিজ</string>
+    <string name="suite_widget_firewall">ফায়ারওয়াল</string>
+    <string name="suite_widget_app_lock">অ্যাপ লক</string>
+    <string name="suite_widget_open_freeze">ফ্রিজ খুলুন</string>
+    <string name="suite_widget_open_firewall">ফায়ারওয়াল খুলুন</string>
+    <string name="suite_widget_open_app_lock">অ্যাপ লক খুলুন</string>
+</resources>
