@@ -4,16 +4,18 @@ on:
   push:
     branches:
       - master
+      - arena/a84fa6c4-bifrost
     paths-ignore:
       - '**.md'
       - 'fastlane/**'
       - '.github/**'
       - '!.github/workflows/android.yml'
+  workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    if: ${{ !startsWith(github.event.head_commit.message, '[skip ci]') && github.repository_owner == 'aistra0528' }}
+    if: ${{ github.event_name == 'push' && !startsWith(github.event.head_commit.message, '[skip ci]') && github.repository_owner == 'aistra0528' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -38,3 +40,23 @@ jobs:
           name: ${{ env.filename }}
           path: app/build/outputs/apk/release/${{ env.filename }}
           archive: false
+
+  debug:
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/arena/a84fa6c4-bifrost' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+      - name: Setup Java JDK
+        uses: actions/setup-java@v5.7.0
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - name: Build debug APK
+        run: ./gradlew :app:assembleDebug --stacktrace
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: bifrost-debug-${{ github.run_number }}
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
